@@ -180,9 +180,9 @@ export const redisTopics: RawTopic[] = [
   // ------------------------------------------------------------ working with Redis
   B("rd-keys", "Key management", "Naming, finding and expiring keys in a real application."),
   t("rd-naming", "rd-keys", "Naming conventions", 15, false,
-    "Colon-separated names like user:42:cart that stay readable at scale.",
+    "Colon-separated names like user:42:cart that stay readable at scale, and hash tags ({user:42}) that keep related keys in one Cluster slot.",
     ["Keys with no structure, so nothing can be found or cleaned up"],
-    ["naming", "key names", "namespace", "colon"]),
+    ["naming", "key names", "namespace", "colon", "hash tag", "hash tags", "crossslot"]),
   t("rd-pattern", "rd-keys", "Finding keys by pattern", 20, false,
     "SCAN with MATCH, and why KEYS is dangerous in production.",
     ["Running KEYS * on a production server"],
@@ -619,6 +619,8 @@ export const redisEdges: Edge[] = edgesFrom(
     ["rd-xrange", "rd-xadd"],
     ["rd-consumer-groups", "rd-xadd"],
     ["rd-stream-uses", "rd-xrange"],
+    // A stream as a work queue is consumer groups (QA 29 Nov 2026).
+    ["rd-stream-uses", "rd-consumer-groups"],
     ["rd-geoadd", "rd-zset-scores"],
     ["rd-geosearch", "rd-geoadd"],
     ["rd-geo-more", "rd-geoadd"],
@@ -636,6 +638,11 @@ export const redisEdges: Edge[] = edgesFrom(
     ["rd-replication", "rd-rdb"],
     ["rd-sentinel", "rd-replication"],
     ["rd-cluster", "rd-replication"],
+    // Cluster splits keys across slots: multi-key commands (MSET) fail with CROSSSLOT unless
+    // hash tags in the key names keep them together (QA 29 Nov 2026: stuck on CROSSSLOT
+    // blamed Replication basics, the only link).
+    ["rd-cluster", "rd-naming"],
+    ["rd-cluster", "rd-batch"],
     ["rd-auth", "rd-server"],
     ["rd-net-security", "rd-server"],
     ["rd-tls", "rd-net-security"],
@@ -692,6 +699,8 @@ export const redisGoals: Goal[] = [
     subjectId: S,
     name: "The whole Redis roadmap",
     blurb: "Every data structure, persistence, high availability and production.",
+    // Every topic, optional ones too: "The whole" can't say "You can skip this" (QA 29 Nov 2026).
+    all: true,
     targets: [
       "rd-tx", "rd-lua", "rd-bitmaps", "rd-hll", "rd-streams", "rd-geo", "rd-monitor",
       "rd-modules", "rd-enterprise", "rd-pubsub",
@@ -704,6 +713,8 @@ export const redis: SubjectFile = {
     id: S,
     name: "Redis",
     shortName: "Redis",
+    // Checked by the QA teachers against the official release notes, 29 Nov 2026.
+    versions: "Redis 8, where JSON, search, time series and the probabilistic types are built in rather than separate modules",
     blurb: "The in-memory data store: data structures, persistence and running it in production.",
     source: "https://roadmap.sh/redis",
   },

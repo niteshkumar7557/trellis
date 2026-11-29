@@ -757,6 +757,31 @@ Big topics in route order, with what each one stands on (worked out from the sub
   integration, TV and other platforms, server features of Expo Router for the web, in-app
   purchases, maps, UI kits, Git, UX design.
 
+### Changes from the production QA run (29 Nov 2026)
+
+The three QA teachers reviewed every subject against the official docs
+(`team-tasks/qa-2026-11-29/reports/teacher-*.md`). What changed, and why:
+
+- **TypeScript basics, App icon and splash screen, Prebuild and native folders are core.**
+  TypeScript is in the default template; every store build needs an icon; config plugins
+  change what prebuild writes.
+- **Config plugins needs Prebuild** (was "helps"), so being stuck on config plugins can name
+  Prebuild. **The JS and UI threads needs How React Native runs** (was "helps").
+- **Gestures only "helps" from Reanimated** (was "needs"): gestures work on their own.
+- **Ratings:** Config plugins, Keyboard Controller and Startup time go from Hard to Medium;
+  Developer accounts from Easy to Medium.
+- **Sign-in and sessions** gains the trap "Several requests refreshing an expired token at
+  the same time".
+- **"All of React Native" needs every topic** (`Goal.all`): Fabric, Hermes, accessibility,
+  Turbo Modules no longer say "Can skip" there.
+- **Prompts say the version:** React Native 0.88, New Architecture, Hermes, Expo SDK 58,
+  Expo Router.
+
+Not done, left for a later session: new topics (maps, in-app purchases, haptics, React 19 Actions, SVG), accessibility as
+core for "Publish", Context and AsyncStorage coming early on the route, the Publish goal
+requiring the whole Sign-in area, and Memo in the React shortcut. New topics need the
+blueprint's sourcing; the others are judgement calls on goal shape for the owner.
+
 ## Review log
 
 ### Round 1 (plan stage, 15 Nov 2026): reported and triaged

@@ -240,7 +240,7 @@ export const mongodbTopics: RawTopic[] = [
     "Built-in and custom validators, when they run, and why `unique` builds an index rather than validating.",
     ["Expecting validators to run on updateOne without runValidators", "Treating unique as a validator"],
     ["validator", "runvalidators", "required", "mongoose validation"]),
-  t("mg-populate", "mg-mongoose", "populate", 25, true,
+  t("mg-populate", "mg-mongoose", "populate", 25, false,
     "Following references between collections with `populate`, choosing fields, nested population, and its cost.",
     ["Populating inside a loop", "Populating deeply on every request"],
     ["populate", "ref", "deep populate"]),
@@ -256,9 +256,9 @@ export const mongodbTopics: RawTopic[] = [
   // ------------------------------------------------------------ query filters
   B("mg-query", "Query filters", "Asking for exactly the documents you want, safely."),
   t("mg-compare", "mg-query", "Comparison operators", 25, false,
-    "Comparing values with `$gt`, `$lt`, `$in` and `$ne`, and combining conditions with `$and`, `$or`, `$nor` and `$not`.",
+    "Comparing values with `$gt`, `$lt`, `$in` and `$ne`, combining conditions with `$and`, `$or`, `$nor` and `$not`, and comparing two fields of one document with `$expr`.",
     ["Writing two conditions on the same field in one object and losing one", "Expecting $in to return results in the list's order"],
-    ["$gt", "$lt", "$gte", "$lte", "$in", "$ne", "$or", "$and", "$nor", "operators"]),
+    ["$gt", "$lt", "$gte", "$lte", "$in", "$ne", "$or", "$and", "$nor", "operators", "$expr"]),
   t("mg-nested", "mg-query", "Querying nested fields", 15, false,
     "Reaching inside nested documents with dot notation, and how matching a whole subdocument differs.",
     ["Matching a whole subdocument and expecting field order not to matter", "Forgetting quotes around a dotted field name"],
@@ -272,9 +272,9 @@ export const mongodbTopics: RawTopic[] = [
     ["Expecting { field: null } to skip documents without the field", "Treating SQL NULL rules as MongoDB's"],
     ["null", "$exists", "missing field", "is not null"]),
   t("mg-regex", "mg-query", "Text patterns with $regex", 20, false,
-    "Matching part of a string with `$regex`, and matching without caring about upper and lower case.",
+    "Matching part of a string with `$regex`, and matching without caring about upper and lower case (for equality, a collation does it with an index; a `/i` regex doesn't).",
     ["Building a regex from user input without escaping it", "Expecting a case-insensitive regex to use an index well"],
-    ["$regex", "regex", "like", "contains string", "case insensitive", "case-insensitive"]),
+    ["$regex", "regex", "like", "contains string", "case insensitive", "case-insensitive", "collation"]),
   t("mg-dates", "mg-query", "Dates and date ranges", 20, false,
     "Finding documents between two dates, today's documents, and how time zones change the answer.",
     ["Comparing a Date with a string", "Forgetting that dates are stored in UTC"],
@@ -371,9 +371,9 @@ export const mongodbTopics: RawTopic[] = [
     ["Assuming every document already has the new field"],
     ["schema version", "schema versioning", "schema migration", "migration"]),
   t("mg-trees", "mg-schema", "Tree structures", 25, true,
-    "Storing trees such as categories or comments with parent references, child references, ancestor arrays or materialised paths.",
+    "Storing trees such as categories or comments with parent references, child references, ancestor arrays or materialised paths, and walking them with `$graphLookup`.",
     ["Recursing in app code with one query per level"],
-    ["tree", "hierarchy", "parent reference", "materialized path", "category tree"]),
+    ["tree", "hierarchy", "parent reference", "materialized path", "category tree", "$graphlookup", "graphlookup"]),
   t("mg-time-series", "mg-schema", "Time series collections", 25, true,
     "Collections built for measurements over time, and the time and meta fields they are organised by.",
     ["Storing each reading as its own normal document at high volume", "Picking a meta field that changes on every reading"],
@@ -391,8 +391,8 @@ export const mongodbTopics: RawTopic[] = [
     ["createindex", "getindexes", "dropindex", "ensureindex", "create index"]),
   t("mg-compound", "mg-indexes", "Compound indexes and ESR", 30, false,
     "Indexes on several fields, why their order matters, and the Equality, Sort, Range guideline.",
-    ["Putting the range field before the sort field", "Expecting an index on b to serve a query on a, b"],
-    ["compound index", "esr", "equality sort range", "index order", "index prefix"]),
+    ["Putting the range field before the sort field", "Expecting an index on {a, b} to serve a query on b alone"],
+    ["compound index", "compound", "esr", "equality sort range", "index order", "index prefix", "order of fields"]),
   t("mg-explain", "mg-indexes", "Reading explain()", 30, false,
     "What `explain()` shows: COLLSCAN or IXSCAN, documents examined against returned, and a SORT stage when no index served the sort.",
     ["Looking only at the time and not at documents examined", "Testing on ten documents and trusting the plan"],
@@ -440,7 +440,7 @@ export const mongodbTopics: RawTopic[] = [
     "Joining documents from another collection, with simple matches or a sub-pipeline.",
     ["Joining an ObjectId field to a string field", "Using $lookup on every request where embedding would do"],
     ["$lookup", "join", "joins", "left join"]),
-  t("mg-unwind", "mg-agg", "$unwind", 15, true,
+  t("mg-unwind", "mg-agg", "$unwind", 15, false,
     "Turning one document with an array into one document per element.",
     ["Losing documents whose array is empty", "Unwinding before $match and multiplying the work"],
     ["$unwind", "unwind"]),
@@ -606,7 +606,7 @@ export const mongodbTopics: RawTopic[] = [
     ["Sharding before the data or traffic needs it"],
     ["sharding", "when to shard", "horizontal scaling"]),
   t("mg-shard-key", "mg-sharding", "Choosing a shard key", 35, false,
-    "What makes a good shard key (cardinality, frequency, how values grow) and targeted against scatter-gather queries.",
+    "What makes a good shard key (cardinality, frequency, how values grow), and targeted versus scatter-gather queries.",
     ["Sharding on a timestamp or ObjectId so every write hits one shard", "Choosing a key the main queries don't use"],
     ["shard key", "cardinality", "scatter gather", "targeted query"]),
   t("mg-hashed-ranged", "mg-sharding", "Hashed or ranged sharding", 20, false,
@@ -712,12 +712,12 @@ export const mongodbDifficulty: DifficultyTable = {
   "mg-unwind": "medium", "mg-expressions": "medium", "mg-facet": "hard", "mg-out-merge": "medium",
   "mg-agg-limits": "hard", "mg-update-pipeline": "medium",
   // Transactions: concurrency and failure.
-  "mg-atomic-doc": "medium", "mg-tx-when": "hard", "mg-transactions": "hard", "mg-tx-retry": "hard",
+  "mg-atomic-doc": "easy", "mg-tx-when": "hard", "mg-transactions": "hard", "mg-tx-retry": "hard",
   // Security: injection is in Query filters; here, roles are a choice and encryption a model.
   "mg-auth": "medium", "mg-network": "medium", "mg-tls": "medium", "mg-encryption": "hard",
   // Replica sets: distribution and failure, the hardest models in the subject.
-  "mg-rs-what": "medium", "mg-elections": "hard", "mg-write-concern": "hard", "mg-read-pref": "hard",
-  "mg-read-concern": "hard", "mg-oplog": "medium", "mg-rs-members": "medium", "mg-local-rs": "easy",
+  "mg-rs-what": "medium", "mg-elections": "hard", "mg-write-concern": "hard", "mg-read-pref": "medium",
+  "mg-read-concern": "hard", "mg-oplog": "medium", "mg-rs-members": "medium", "mg-local-rs": "medium",
   // Change streams: resuming correctly after a failure is the hard part.
   "mg-watch": "medium", "mg-resume": "hard", "mg-stream-filter": "medium",
   // Performance: reading what the server is doing.
@@ -727,9 +727,9 @@ export const mongodbDifficulty: DifficultyTable = {
   "mg-backup": "medium", "mg-monitoring": "medium", "mg-upgrades": "medium", "mg-self-host": "hard",
   // Sharding: distribution; a bad shard key is very hard to undo.
   "mg-shard-arch": "medium", "mg-shard-when": "medium", "mg-shard-key": "hard",
-  "mg-hashed-ranged": "hard", "mg-balancer": "hard", "mg-reshard": "hard", "mg-zones": "hard",
+  "mg-hashed-ranged": "medium", "mg-balancer": "hard", "mg-reshard": "hard", "mg-zones": "medium",
   // Search: index mappings and analyzers are the choice that decides results.
-  "mg-search-index": "hard", "mg-atlas-search": "medium", "mg-autocomplete": "medium",
+  "mg-search-index": "medium", "mg-atlas-search": "medium", "mg-autocomplete": "medium",
   "mg-vector": "hard", "mg-text-index": "easy", "mg-search-local": "medium",
 };
 
@@ -824,8 +824,10 @@ export const mongodbEdges: Edge[] = edgesFrom(
     // The attack is an operator such as $ne arriving where a value was expected.
     ["mg-injection", "mg-compare"],
 
-    // $elemMatch and $slice in a projection pick array elements.
-    ["mg-projection", "mg-arrays-query"],
+    // Projection is choosing fields on a find. Array projection ($elemMatch, $slice) is
+    // only part of it, so Querying arrays (Hard) is a "helps" link, not a wall in front of
+    // projection and the whole aggregation route (QA 29 Nov 2026).
+    ["mg-projection", "mg-find"],
     ["mg-sort-limit", "mg-find"],
     // Range-based paging is "_id greater than the last one seen".
     ["mg-pagination", "mg-sort-limit"],
@@ -888,6 +890,9 @@ export const mongodbEdges: Edge[] = edgesFrom(
     ["mg-stages", "mg-projection"],
     ["mg-group", "mg-stages"],
     ["mg-lookup", "mg-stages"],
+    // $lookup's first trap is joining an ObjectId to a string (QA 29 Nov 2026: stuck could
+    // never name _id and ObjectId, four steps down).
+    ["mg-lookup", "mg-id"],
     ["mg-unwind", "mg-pipeline"],
     ["mg-unwind", "mg-embedded"],
     ["mg-expressions", "mg-stages"],
@@ -962,6 +967,8 @@ export const mongodbEdges: Edge[] = edgesFrom(
     ["mg-atlas-search", "mg-stages"],
     ["mg-autocomplete", "mg-atlas-search"],
     ["mg-vector", "mg-search-index"],
+    // $vectorSearch is a pipeline stage that must come first, like $search.
+    ["mg-vector", "mg-pipeline"],
     ["mg-text-index", "mg-single-index"],
     ["mg-search-local", "mg-atlas-search"],
     ["mg-search-local", "mg-local"],
@@ -990,7 +997,17 @@ export const mongodbEdges: Edge[] = edgesFrom(
     ["mg-antipatterns", "mg-lookup"],
     ["mg-versioning", "mg-validation"],
     ["mg-lookup", "mg-embed-ref"],
+    // Transactions need a replica set. A "helps" link, not "needs": transactions are
+    // optional, and a big-topic line comes from core subtopics only. The stuck rule still
+    // reaches it when the student's words echo "Transaction numbers are only allowed on a
+    // replica set member" (suspectsFor, QA 29 Nov 2026).
     ["mg-transactions", "mg-local-rs"],
+    ["mg-projection", "mg-arrays-query"],
+    // Duplicate-key errors make sense once unique indexes do.
+    ["mg-node-errors", "mg-unique"],
+    ["mg-go-errors", "mg-unique"],
+    ["mg-agg-limits", "mg-index-why"],
+    ["mg-resume", "mg-elections"],
     ["mg-stream-filter", "mg-stages"],
   ],
 );
@@ -1025,6 +1042,8 @@ export const mongodbGoals: Goal[] = [
     subjectId: S,
     name: "All of MongoDB",
     blurb: "Everything, including replica sets, change streams, performance, operations, sharding and search.",
+    // Every topic, optional ones too: "All" can't say "You can skip this" (QA 29 Nov 2026).
+    all: true,
     targets: ["mg-node", "mg-go", "mg-mongoose", "mg-updates", "mg-tx", "mg-security", "mg-streams", "mg-perf", "mg-ops", "mg-sharding", "mg-search"],
   },
 ];
@@ -1035,6 +1054,8 @@ export const mongodb: SubjectFile = {
     id: S,
     name: "MongoDB",
     shortName: "MongoDB",
+    // Checked by the QA teachers against the official release notes, 29 Nov 2026.
+    versions: "MongoDB 9.0, with the current official drivers (Node.js driver 7, Go driver v2) and Mongoose 9",
     blurb: "The document database, from your first query to schema design, indexes and running it in production.",
   },
   topics: mongodbTopics,

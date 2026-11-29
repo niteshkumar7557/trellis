@@ -14,6 +14,12 @@ export interface Subject {
    * from scratch credits nothing.
    */
   source?: string;
+  /**
+   * The versions the topics are written for, said in every prompt ("I'm using …") so the
+   * student's AI doesn't answer for an old release (QA 29 Nov 2026: no prompt said which
+   * React Native, Redis or MongoDB). Update it when a subject's content is brought up to date.
+   */
+  versions?: string;
 }
 
 /**
@@ -76,6 +82,11 @@ export interface Goal {
   blurb: string;
   /** Big topics the goal is for. Everything they need comes with them. */
   targets: string[];
+  /**
+   * Every topic of the subject is needed, optional ones too. For the "All of …" goals: a
+   * goal called All can't tell the student "You can skip this" (QA 29 Nov 2026, H7).
+   */
+  all?: boolean;
 }
 
 export type ClaimKind = "know" | "shaky" | "new";

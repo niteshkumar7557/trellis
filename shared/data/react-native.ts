@@ -52,7 +52,7 @@ export const reactNativeTopics: RawTopic[] = [
     "Waiting for work that finishes later, handling its errors, and how the single JavaScript thread runs it.",
     ["Forgetting that an async function returns a promise", "Believing await moves work to another thread", "Swallowing errors with no catch"],
     ["async", "await", "promise", "promises", "event loop"]),
-  t("rn-typescript", "rn-prereq", "TypeScript basics", 60, true,
+  t("rn-typescript", "rn-prereq", "TypeScript basics", 60, false,
     "Types for props, state and functions, and reading the type errors in a TypeScript project.",
     ["Silencing every error with any"],
     ["typescript", "types", "tsx", "interface"]),
@@ -493,7 +493,7 @@ export const reactNativeTopics: RawTopic[] = [
     ["secure store", "securestore", "expo-secure-store", "keychain", "keystore"]),
   t("rn-auth", "rn-signin", "Sign-in and sessions", 60, false,
     "Signing users in, keeping the session across launches with access and refresh tokens, and signing them out.",
-    ["Not clearing tokens on sign-out", "Showing the sign-in screen for a moment before the saved session loads"],
+    ["Not clearing tokens on sign-out", "Showing the sign-in screen for a moment before the saved session loads", "Several requests refreshing an expired token at the same time"],
     ["auth", "authentication", "login", "sign in", "sign out", "jwt", "session", "refresh token"]),
   t("rn-protected", "rn-signin", "Protected routes", 30, false,
     "Showing screens only to signed-in users with Expo Router's protected routes.",
@@ -538,11 +538,11 @@ export const reactNativeTopics: RawTopic[] = [
     "Building and running a release version locally, the way users will get it.",
     ["Judging speed from a development build"],
     ["release build", "release mode", "production build", "apk"]),
-  t("rn-icon-splash", "rn-builds", "App icon and splash screen", 25, true,
+  t("rn-icon-splash", "rn-builds", "App icon and splash screen", 25, false,
     "The app's icon and the screen shown while it starts.",
     ["Shipping the template's placeholder icon"],
     ["app icon", "icon image", "splash screen", "splash"]),
-  t("rn-prebuild", "rn-builds", "Prebuild and native folders", 30, true,
+  t("rn-prebuild", "rn-builds", "Prebuild and native folders", 30, false,
     "Continuous Native Generation: how the ios and android folders are generated from app config.",
     ["Hand-editing ios or android files that prebuild overwrites"],
     ["prebuild", "continuous native generation", "cng", "native folders"]),
@@ -749,7 +749,7 @@ export const reactNativeDifficulty: DifficultyTable = {
   // Forms: the keyboard is the most-voted practical question on Stack Overflow; padding on
   // both platforms now makes it a gotcha rather than a fight.
   "rn-textinput": "medium", "rn-keyboard-avoid": "medium", "rn-refs-focus": "medium", "rn-validation": "medium",
-  "rn-pickers": "easy", "rn-keyboard-controller": "hard",
+  "rn-pickers": "easy", "rn-keyboard-controller": "medium",
   // Navigation: the survey's and the troubleshooting pages' biggest topic; nesting (which
   // navigator owns what) and screens that stay mounted are the traps.
   "rn-routes": "medium", "rn-stack": "medium", "rn-tabs": "medium", "rn-params": "medium", "rn-nesting": "hard",
@@ -792,12 +792,12 @@ export const reactNativeDifficulty: DifficultyTable = {
   "rn-jest": "medium", "rn-rntl": "medium", "rn-test-mocks": "medium", "rn-maestro": "medium", "rn-detox": "hard",
   // Performance: finding the real cause takes measurement and knowing the threads.
   "rn-framerate": "medium", "rn-perf-sources": "medium", "rn-memo": "medium", "rn-flatlist-perf": "medium",
-  "rn-flashlist": "medium", "rn-profiling": "hard", "rn-startup": "hard", "rn-memory": "hard",
+  "rn-flashlist": "medium", "rn-profiling": "hard", "rn-startup": "medium", "rn-memory": "hard",
   // Native code: Swift, Kotlin and each platform's build system.
-  "rn-config-plugins": "hard", "rn-expo-modules": "hard", "rn-turbo-modules": "hard", "rn-native-views": "hard",
+  "rn-config-plugins": "medium", "rn-expo-modules": "hard", "rn-turbo-modules": "hard", "rn-native-views": "hard",
   "rn-expo-ui": "medium", "rn-native-debug": "hard", "rn-brownfield": "hard",
   // Publishing: Apple's review and certificates, and Play's testing rules, are a known ordeal.
-  "rn-store-accounts": "easy", "rn-release-build": "hard", "rn-store-privacy": "medium", "rn-appstore": "hard",
+  "rn-store-accounts": "medium", "rn-release-build": "hard", "rn-store-privacy": "medium", "rn-appstore": "hard",
   "rn-playstore": "hard",
   // Production: updates must match the native build; upgrades are the survey's second pain.
   "rn-ota": "medium", "rn-crash": "medium", "rn-upgrading": "hard", "rn-ci": "medium", "rn-monitoring": "medium",
@@ -963,13 +963,14 @@ export const reactNativeEdges: Edge[] = edgesFrom(
     // Animated styles are styles; shared values are explained against state.
     ["rn-reanimated", "rn-stylesheets"],
     ["rn-reanimated", "rn-state"],
-    ["rn-gestures", "rn-reanimated"],
     ["rn-layout-anim", "rn-reanimated"],
     ["rn-animated", "rn-stylesheets"],
     ["rn-lottie", "rn-view"],
 
     // Rendering is what the JavaScript thread does.
     ["rn-threads", "rn-state"],
+    // The two threads only make sense once you know how React Native runs your JS.
+    ["rn-threads", "rn-how"],
     ["rn-jsi", "rn-threads"],
     ["rn-fabric", "rn-threads"],
     ["rn-hermes", "rn-js"],
@@ -1039,6 +1040,9 @@ export const reactNativeEdges: Edge[] = edgesFrom(
     ["rn-memory", "rn-effects"],
 
     ["rn-config-plugins", "rn-dev-build"],
+    // A config plugin changes the native folders that prebuild writes (QA 29 Nov 2026: stuck
+    // on config plugins could never name Prebuild while it was a "helps" link).
+    ["rn-config-plugins", "rn-prebuild"],
     // A synchronous native function blocks the JavaScript thread.
     ["rn-expo-modules", "rn-dev-build"],
     ["rn-expo-modules", "rn-threads"],
@@ -1090,7 +1094,8 @@ export const reactNativeEdges: Edge[] = edgesFrom(
     ["rn-background", "rn-app-config"],
     ["rn-back-button", "rn-stack"],
     ["rn-reanimated", "rn-threads"],
-    ["rn-threads", "rn-how"],
+    // Gestures work on their own; Reanimated is what most people animate them with.
+    ["rn-gestures", "rn-reanimated"],
     ["rn-hermes", "rn-how"],
     ["rn-cli", "rn-prebuild"],
     ["rn-push-handle", "rn-linking"],
@@ -1098,7 +1103,6 @@ export const reactNativeEdges: Edge[] = edgesFrom(
     ["rn-maestro", "rn-dev-build"],
     ["rn-detox", "rn-dev-build"],
     ["rn-startup", "rn-profiling"],
-    ["rn-config-plugins", "rn-prebuild"],
     ["rn-turbo-modules", "rn-expo-modules"],
     ["rn-release-build", "rn-release-local"],
     ["rn-appstore", "rn-icon-splash"],
@@ -1133,6 +1137,8 @@ export const reactNativeGoals: Goal[] = [
     subjectId: S,
     name: "All of React Native",
     blurb: "Everything, including animation, testing, performance, native code and running in production.",
+    // Every topic, optional ones too: "All" can't say "You can skip this" (QA 29 Nov 2026).
+    all: true,
     targets: ["rn-forms", "rn-platform", "rn-testing", "rn-animation", "rn-signin", "rn-push", "rn-perf", "rn-native", "rn-production"],
   },
 ];
@@ -1155,6 +1161,8 @@ export const reactNative: SubjectFile = {
     id: S,
     name: "React Native",
     shortName: "React Native",
+    // Checked by the QA teachers against the official release notes, 29 Nov 2026.
+    versions: "React Native 0.88 with the New Architecture and Hermes, and Expo SDK 58 with Expo Router",
     blurb: "Mobile apps in JavaScript, from your first screen to the app stores.",
   },
   topics: reactNativeTopics,

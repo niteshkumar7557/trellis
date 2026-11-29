@@ -1041,6 +1041,35 @@ link; no core subtopic needs an optional one; no redundant link.
   Triggers, connectors, Kubernetes and Terraform tooling, the AI tutorials, migrators,
   Prisma.
 
+### Changes from the production QA run (29 Nov 2026)
+
+The three QA teachers reviewed every subject against the official docs
+(`team-tasks/qa-2026-11-29/reports/teacher-*.md`). What changed, and why:
+
+- **$lookup needs _id and ObjectId**: its first trap is joining an ObjectId to a string,
+  and being stuck could never name it (four steps down).
+- **Projection needs find and findOne**, and Querying arrays only "helps" it. Projection was
+  stuck behind a Hard topic, and with it the whole aggregation route.
+- **Vector Search needs the pipeline**, like `$search`.
+- **Multi-document transactions → A local replica set stays a "helps" link** (transactions
+  are optional, and a big-topic line comes from core subtopics), but the stuck rule now
+  reaches a helps link when the student's words point there (design.md §8).
+- **populate and $unwind are core.**
+- **Compound indexes:** the backwards trap is fixed ("an index on {a, b} serving a query on
+  b alone"), and "compound" and "order of fields" are keywords.
+- **Keywords and summaries:** collation (in $regex), `$expr` (in comparison operators),
+  `$graphLookup` (in tree structures); the shard-key summary's garbled clause is fixed.
+- **New helps links:** driver errors → unique indexes; aggregation limits → why indexes;
+  resuming change streams → elections.
+- **Ratings:** A local replica set Easy → Medium; Search indexes, Read preference, Hashed or
+  ranged, Zones Hard → Medium; One document: all or nothing Medium → Easy.
+- **"All of MongoDB" needs every topic** (`Goal.all`).
+- **Prompts say the version:** MongoDB 9.0, Node.js driver 7, Go driver v2, Mongoose 9.
+
+Not done, left for a later session: Atlas Infinite and "Atlas Core" (a preview; needs checking against the source),
+cross-collection bulkWrite, the 9.0 null-comparison note (the teacher couldn't confirm it),
+syncIndexes on every start, and the route order of indexes.
+
 ## Review log
 
 ### Round 1 (plan stage, 15 Nov 2026)

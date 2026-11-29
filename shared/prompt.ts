@@ -90,6 +90,8 @@ export function buildPrompt(
     known.push(`I'm learning ${where}. I've covered ${topic.name} and want to check I really understand it, not just recognise it.`);
   else known.push(`I'm learning ${where}. Next I want to learn ${topic.name}: ${lower(topic.summary)}`);
 
+  if (subject.versions) known.push(`I'm using ${subject.versions}.`);
+
   const pre = needsOf(topic.id).map((id) => ({ t: topicById.get(id)!, s: statusOf(statuses, id) }));
   const solid = pre.filter((p) => isFooting(p.s)).map((p) => p.t.name);
   const shaky = pre.filter((p) => p.s === "shaky" || p.s === "learning" || p.s === "stuck").map((p) => p.t.name);

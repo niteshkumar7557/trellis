@@ -1,7 +1,8 @@
 // findPath against the real topic files. It reads shared/data in memory, so no database.
 
 import { describe, expect, it } from "vitest";
-import { topicById, topicsOf } from "@shared/data";
+import { goalById, subtopicsOf, topicById, topicsOf } from "@shared/data";
+import { importanceOf, requiredFor } from "@shared/graph";
 import { findPath } from "../src/repos/graph.repo.js";
 
 const ids = (path: { id: string }[] | null) => path?.map((t) => t.id);
@@ -47,5 +48,16 @@ describe("findPath", () => {
   it("returns null when either topic doesn't exist", () => {
     expect(findPath("made-up-topic", "rn-state")).toBeNull();
     expect(findPath("rn-state", "made-up-topic")).toBeNull();
+  });
+});
+
+// QA 29 Nov 2026, H7: "All of MongoDB" called 61 topics "Can skip".
+describe("an All goal needs every topic", () => {
+  it.each(["goal-rn-full", "goal-mg-full", "goal-rd-full"])("%s: nothing is skippable", (id) => {
+    const goal = goalById.get(id)!;
+    const required = requiredFor(goal);
+    const subtopics = subtopicsOf(goal.subjectId);
+    expect(subtopics.every((t) => required.has(t.id))).toBe(true);
+    for (const t of subtopics) expect(importanceOf(t.id, goal, required).verdict).not.toBe("skip");
   });
 });
