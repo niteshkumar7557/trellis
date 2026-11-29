@@ -217,6 +217,8 @@ frontend/
       MapCanvas.tsx        pan/zoom camera, hover chains, labels, trace, frame-open motion (§7)
       Rail.tsx             TopicPanel, BigPanel, PromptView (the three-part prompt), rows
       Chat.tsx             the helper's thread, confirm cards, folded prompt cards, compose
+                           (stops at MESSAGE_MAX, shows "N left" near it, and puts back a
+                           message that didn't get through)
       GoalPicker.tsx       the goal dropdown, what a goal change does, the note after one
       useHelper.ts         runs the conversation: shared/helper.ts in the browser (demo), the API (live)
       RouteList.tsx        the list view (and the phone view), grouped by big topic

@@ -14,7 +14,7 @@
 import { goalById, subjectById, topicById } from "@shared/data";
 import { deriveStatuses } from "@shared/graph";
 import { readByRules, readTap, replyFor, skipsModel, type HelperContext, type Reading } from "@shared/helper";
-import type { SubjectId } from "@shared/types";
+import { MESSAGE_MAX, type SubjectId } from "@shared/types";
 import type { Request, Response } from "express";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -88,7 +88,7 @@ export async function loadContext(
 export const PostMessageBody = z.union([
   z
     .object({
-      text: z.string().trim().min(1).max(2000),
+      text: z.string().trim().min(1).max(MESSAGE_MAX),
       selected: z.string().max(100).nullish(),
     })
     .strict(),

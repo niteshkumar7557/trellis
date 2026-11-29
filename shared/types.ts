@@ -218,3 +218,10 @@ export interface AiUsage {
 
 /** Derived from claims and check-ins; never stored. */
 export type Status ="new" | "know" | "shaky" | "learning" | "stuck" | "done";
+
+/**
+ * The longest helper message, in characters. The API refuses longer (helper.controller.ts)
+ * and the chat box stops there (Chat.tsx), so one number keeps them in step: the box once
+ * let a longer message through, the API answered 400, and the text was lost (QA 29 Nov 2026).
+ */
+export const MESSAGE_MAX = 2000;

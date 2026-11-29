@@ -14,7 +14,7 @@ import { instructions } from "@shared/data/instructions";
 import { buildPrompt, chatGptUrl, claudeUrl } from "@shared/prompt";
 import { useStore } from "@/lib/store";
 import { backAt, basicReason } from "@/lib/usage";
-import type { Card, ChatMessage, ExperienceKind, Outcome, Proposal } from "@shared/types";
+import { MESSAGE_MAX, type Card, type ChatMessage, type ExperienceKind, type Outcome, type Proposal } from "@shared/types";
 import { PromptView } from "./Rail";
 import { Dropdown } from "@/components/ui/Dropdown";
 import styles from "./chat.module.css";
@@ -65,9 +65,16 @@ export function Chat({ helper, onOpen }: { helper: Helper; onOpen: (id: string) 
 
   const send = () => {
     if (!text.trim() || helper.thinking) return;
-    helper.say(text);
+    const sent = text;
     setText("");
+    // A message that didn't get through comes back into the box (unless something new was
+    // typed meanwhile): losing what the student wrote is worse than any error message.
+    void helper.say(sent).then((ok) => {
+      if (!ok) setText((now) => (now === "" ? sent : now));
+    });
   };
+  // Shown only near the limit: a counter from the first letter would be noise.
+  const left = MESSAGE_MAX - text.length;
 
   return (
     <div className={styles.chat}>
@@ -143,6 +150,8 @@ export function Chat({ helper, onOpen }: { helper: Helper; onOpen: (id: string) 
           rows={2}
           value={text}
           placeholder="What did you study? Or ask: what's next, can I skip…"
+          maxLength={MESSAGE_MAX}
+          aria-describedby={left <= 200 ? "helper-input-left" : undefined}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -151,6 +160,11 @@ export function Chat({ helper, onOpen }: { helper: Helper; onOpen: (id: string) 
             }
           }}
         />
+        {left <= 200 && (
+          <span id="helper-input-left" className={styles.left} aria-live="polite">
+            {left} left
+          </span>
+        )}
         <button type="submit" className={ui.primary} disabled={!text.trim() || helper.thinking} aria-label="Send">
           <Icon name="enter" />
         </button>

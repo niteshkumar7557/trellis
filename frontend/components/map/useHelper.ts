@@ -29,7 +29,8 @@ export interface Helper {
   /** Live mode: older messages exist on the server. */
   more: boolean;
   loadOlder: () => void;
-  say: (text: string) => void;
+  /** Sends a typed message. Resolves false when it didn't get through (the error bar says why). */
+  say: (text: string) => Promise<boolean>;
   pick: (outcome: Outcome, topicIds: string[], label: string) => void;
   save: (messageId: string, card: number, proposal: Proposal) => void;
   cancel: (messageId: string, card: number) => void;
@@ -118,16 +119,19 @@ export function useHelper(): Helper {
       for (const m of answer?.messages ?? []) latest.current.dispatch({ type: "say", message: m });
       // The AI allowance after this message, so the sidebar's meter moves with the reply.
       if (answer?.usage) latest.current.dispatch({ type: "usage", usage: answer.usage });
+      // Whether it got through, so the chat box can give the text back when it didn't.
+      return answer !== undefined && answer !== null;
     },
     [request, showError],
   );
 
   const say = useCallback(
-    (text: string) => {
+    async (text: string): Promise<boolean> => {
       const t = text.trim();
-      if (!t) return;
-      if (isLive()) void sendLive({ text: t, selected: latest.current.selected });
-      else sendDemo(t, { kind: "say", text: t });
+      if (!t) return false;
+      if (isLive()) return sendLive({ text: t, selected: latest.current.selected });
+      sendDemo(t, { kind: "say", text: t });
+      return true;
     },
     [isLive, sendLive, sendDemo],
   );

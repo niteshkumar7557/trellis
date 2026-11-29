@@ -1161,8 +1161,11 @@ deploy (`docs/aws.md` §6). Secrets are never committed and never baked into an 
   development the Next rewrite makes it unnecessary too.
 - **Every query is parameterised** and scoped by the token's user id.
 - **Input limits:** bodies up to 100 KB (larger answers `413`); a helper message up to
-  2,000 characters; an experience up to 500; a name up to 60.
-- **Rate limits** (`express-rate-limit`, in memory, which is correct for one server):
+  2,000 characters (`MESSAGE_MAX` in `shared/types.ts`, which the chat box also stops at,
+  so a full box is never lost to a 400); an experience up to 500; a name up to 60.
+- **Rate limits** (`express-rate-limit`, in memory, which is correct for one server). Only
+  these routes are limited; the rest of `/api` has none (a general per-user limit was
+  planned and never built, found 29 Nov 2026):
 
   | Routes | Limit | Keyed by |
   |---|---|---|
@@ -1170,7 +1173,6 @@ deploy (`docs/aws.md` §6). Secrets are never committed and never baked into an 
   | `DELETE /api/me` | 10 per 15 minutes | IP address |
   | `/api/auth/refresh` | 60 per 15 minutes, and 600 per 15 minutes per address as a ceiling (29 Nov 2026: per address alone, one person's tabs on a shared Wi-Fi used it up and saw the sample student) | the refresh token's hash; IP address for the ceiling |
   | `POST /api/helper/*/messages` | 30 per minute | user id |
-  | everything else under `/api` | 300 per minute | user id, or IP when signed out |
 
   Behind CloudFront and Caddy the visitor's address arrives in `X-Forwarded-For`, so
   Express must skip exactly those two proxies: `app.set("trust proxy", 2)`, from

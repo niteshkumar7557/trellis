@@ -10,6 +10,7 @@ import { readByModel } from "../src/ai/reader.js";
 import { findMessages, insertMessage, listMessages, messageExists, typedToday } from "../src/repos/chat.repo.js";
 import { usageFor } from "../src/controllers/usage.controller.js";
 import helperRoutes from "../src/routes/helper.routes.js";
+import { MESSAGE_MAX } from "@shared/types";
 import { bearerToken } from "./auth-token.js";
 
 vi.mock("../src/db/index.js", () => ({
@@ -139,12 +140,18 @@ describe("POST /api/helper/:subjectId/messages", () => {
   it("refuses an empty message, one over 2,000 characters, or a body that is both", async () => {
     for (const body of [
       { text: "   " },
-      { text: "x".repeat(2001) },
+      { text: "x".repeat(MESSAGE_MAX + 1) },
       { text: "hi", pick: { outcome: "got", topicIds: ["rn-state"], label: "Got it" } },
       {},
     ]) {
       expect((await request(app).post(URL).set(AUTH).send(body)).status, JSON.stringify(body)).toBe(400);
     }
+  });
+
+  it("accepts a message of exactly MESSAGE_MAX characters, the chat box's own limit", async () => {
+    // The box stops at MESSAGE_MAX (Chat.tsx). If the two ever differ, a full box is lost
+    // to a 400 again (QA 29 Nov 2026).
+    expect((await request(app).post(URL).set(AUTH).send({ text: "x".repeat(MESSAGE_MAX) })).status).toBe(201);
   });
 
   it("ignores a selected topic that isn't in this subject", async () => {
