@@ -55,7 +55,7 @@ describe("experiencesFor", () => {
 describe("buildPrompt: the versions line", () => {
   it.each([
     ["rn-flatlist", "React Native 0.88"],
-    ["rd-str-setget", "Redis 8"],
+    ["rd-str-setget", "Redis Open Source 8.12"],
     ["mg-find", "MongoDB 9.0"],
   ])("%s says %s", (id, version) => {
     const text = buildPrompt(topicById.get(id)!, new Map(), [], [], []).text;

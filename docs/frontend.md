@@ -238,7 +238,7 @@ frontend/
 shared/                    the domain code; the backend runs the same files (import as @shared/*)
   types.ts                 every shape (the data contract, §12)
   data/react-native.ts     the React Native graph (reviewed content, from official sources)
-  data/redis.ts            the Redis graph (reviewed content, adapted from roadmap.sh)
+  data/redis.ts            the Redis graph (reviewed content, from official sources since 30 Nov 2026)
   data/mongodb.ts          the MongoDB graph (reviewed content, from official sources)
   data/build.ts            helpers: big(), sub(), edgesFrom()
   data/index.ts            the subject list (one line per subject), lookups (topicById, kids, bigOf…) and the data checks
@@ -266,12 +266,11 @@ root (`frontend/Dockerfile`, `frontend/Dockerfile.dockerignore`), so it can copy
 - Two levels: `B(id, name, summary)` makes a **big topic**; `t(id, parentId, name, minutes,
   optional, summary, mistakes[], keywords[])` makes a **subtopic**. Its difficulty goes in the
   file's difficulty table (`redisDifficulty`, `reactNativeDifficulty`); a missing one fails the data checks. Ids: `rn-…` and `rd-…`.
-- Redis's names and grouping follow roadmap.sh (credited on /start and in the landing
-  page's subjects section and footer, for exactly the subjects whose `Subject.source` is on
-  roadmap.sh). React Native was redesigned from official sources on 15 Nov 2026 and, like
-  every new subject (`docs/subject-blueprint.md`), credits nothing. When Redis is
-  redesigned, remove `Subject.source`, `SOURCE` and `fromRoadmapSh` with it. Summaries, mistakes, links and
-  core/optional marks are ours; never copy any source's text.
+- Every subject is designed from official sources (`docs/subject-blueprint.md`) and credits
+  nothing: Redis's first version followed roadmap.sh, and its redesign (30 Nov 2026,
+  `docs/subjects/redis.md`) removed that credit with `Subject.source`, `SOURCE` and
+  `fromRoadmapSh`. Summaries, mistakes, links and core/optional marks are ours; never copy
+  any source's text.
 - Links are `[from, to]` pairs meaning "from needs to" (or "helps"). A subject file writes
   **"needs" links between subtopics only.** The "needs" links between big topics are worked
   out in `shared/data/index.ts` (`bigNeedsFrom`): big topic A needs B when a **core**

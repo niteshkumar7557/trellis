@@ -66,9 +66,8 @@ India.
 
 **v1 subjects:** **React Native**, **Redis** and **MongoDB**. MongoDB was designed from
 official sources on 15 Nov 2026 (`docs/subjects/mongodb.md`). React Native was redesigned from official
-sources on 15 Nov 2026 (`docs/subjects/react-native.md`); Redis's topic list is still
-adapted from the roadmap at [roadmap.sh](https://roadmap.sh) (topic names and grouping)
-until its redesign. The links between topics, what is core or optional, the summaries and
+sources on 15 Nov 2026 (`docs/subjects/react-native.md`), and Redis on 30 Nov 2026
+(`docs/subjects/redis.md`); no subject credits roadmap.sh any more. The links between topics, what is core or optional, the summaries and
 the common mistakes are ours, and a person reviews every one. The subjects are not linked to each other. Asking for any other subject
 gets a fixed *"coming soon"*, and Trellis keeps the request so we know which map to make
 next. New subjects are designed from official sources (documentation, exam guides,
