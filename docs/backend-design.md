@@ -1170,8 +1170,8 @@ deploy (`docs/aws.md` §6). Secrets are never committed and never baked into an 
 
   | Routes | Limit | Keyed by |
   |---|---|---|
-  | `/api/auth/login`, `/register`, `/reset-password` | 10 per 15 minutes, each route counted on its own (except that `GET /api/auth/google` shares login's count) | IP address |
-  | `DELETE /api/me` | 10 per 15 minutes | IP address |
+  | `/api/auth/login`, `/register`, `/reset-password` | 30 per 15 minutes (10 until 29 Nov 2026: a class on one campus Wi-Fi shares an address), each route counted on its own (except that `GET /api/auth/google` shares login's count) | IP address |
+  | `DELETE /api/me` | 30 per 15 minutes | IP address |
   | `/api/auth/refresh` | 60 per 15 minutes, and 600 per 15 minutes per address as a ceiling (29 Nov 2026: per address alone, one person's tabs on a shared Wi-Fi used it up and saw the sample student) | the refresh token's hash; IP address for the ceiling |
   | `POST /api/helper/*/messages` | 30 per minute | user id |
 
@@ -1512,8 +1512,9 @@ Nothing blocks the testing with real users (18 to 21 Nov). To settle when reache
 
 - **Rate limits and a shared campus address.** The auth limits are per IP address. If a
   class signs up together on one campus Wi-Fi, they may all share one public address,
-  and the 11th sign-up in 15 minutes gets `429`. Watch for it in the 18 Nov testing. The
-  usual fix is to key login by IP **and** email, with a looser cap per IP alone.
+  and the 31st sign-up in 15 minutes gets `429` (the limit was 10; the owner raised it to
+  30 on 29 Nov 2026). A class bigger than 30 signing up in the same 15 minutes still hits
+  it. The usual fix is to key login by IP **and** email, with a looser cap per IP alone.
 
 - ~~Where the server runs.~~ Settled 14 Nov 2026: Sydney, the only region the free plan
   allows for EC2 (`docs/aws.md` §3), with CloudFront caching near India (§4).
