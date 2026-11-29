@@ -1042,6 +1042,8 @@ export const mongodbGoals: Goal[] = [
     subjectId: S,
     name: "All of MongoDB",
     blurb: "Everything, including replica sets, change streams, performance, operations, sharding and search.",
+    // Every topic, optional ones too: "All" can't say "You can skip this" (QA 29 Nov 2026).
+    all: true,
     targets: ["mg-node", "mg-go", "mg-mongoose", "mg-updates", "mg-tx", "mg-security", "mg-streams", "mg-perf", "mg-ops", "mg-sharding", "mg-search"],
   },
 ];

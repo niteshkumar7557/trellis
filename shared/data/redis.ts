@@ -699,6 +699,8 @@ export const redisGoals: Goal[] = [
     subjectId: S,
     name: "The whole Redis roadmap",
     blurb: "Every data structure, persistence, high availability and production.",
+    // Every topic, optional ones too: "The whole" can't say "You can skip this" (QA 29 Nov 2026).
+    all: true,
     targets: [
       "rd-tx", "rd-lua", "rd-bitmaps", "rd-hll", "rd-streams", "rd-geo", "rd-monitor",
       "rd-modules", "rd-enterprise", "rd-pubsub",

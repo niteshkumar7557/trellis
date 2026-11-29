@@ -162,7 +162,9 @@ The heart of Trellis. It has two parts.
 - **Goals.** A goal is a set of target big topics. It needs those, every big topic they
   stand on, the core smaller topics inside them, and anything those need in turn.
   Everything else is **skippable for this goal**: never "unimportant", just not required
-  for what you chose.
+  for what you chose. The exception is an **"All of …" goal** (`Goal.all`): it needs every
+  topic in the subject, optional ones too, because a goal called All can't say "You can
+  skip this" (29 Nov 2026; before, "All of MongoDB" called 61 of 143 topics skippable).
 
 **The map starts small.** A big topic stays closed (one node, with a count of what is
 inside) until you reach it. It opens when the next topic is inside it, when you check in
@@ -542,6 +544,7 @@ Each row is a choice we made, what else we could have done, and why we did not.
 | Prompts include what worked underneath (v7) | This topic's notes only | A new topic has no notes of its own, so the first prompt for every topic had no memory in it |
 | Easy / Medium / Hard on every topic, rated by hand from what learners report (14 Nov 2026) | No rating; a rating from the student's own check-ins; the AI rates each topic | Asking "what felt easy, and was anything hard?" after Installing Redis made the helper look silly, and the question needs to know which topics deserve it. A fixed rating in the content is reviewable like the rest of it; the student's own record is already in their statuses and notes |
 | The student's words put a stuck suspect first, and reach four steps down and the stuck topic's "helps" links (29 Nov 2026) | Words lift a suspect three ranks (the old rule); follow "helps" links always; let the AI pick the suspect | Under the old rule an unstudied topic always stayed first, so in all three subjects the student's own diagnosis changed nothing. Following "helps" links always would make every list long; with words only, a far topic is a suspect exactly when the student named its symptom. Still a fixed rule, so it can be explained (§11, promise 5). Redis gained the links it needed for this: Cluster needs key naming (hash tags) and MSET, and stream use cases need consumer groups |
+| "All of …" goals need every topic (`Goal.all`, 29 Nov 2026) | Rename them ("The core of MongoDB"); keep optional topics skippable | A goal called All that says "You can skip this" contradicts itself, and the helper repeated it to a job-seeker about Fabric. Renaming would hide what the student asked for |
 | A big topic's difficulty is its hardest core subtopic (14 Nov 2026) | The average; set by hand | "The hardest thing you can't skip in it" is what you want to know before starting a chunk; an average hides the two hard topics in Persistence. Optional subtopics don't count |
 | One goal per subject, changeable any time | Several goals at once | One route keeps "next" unambiguous |
 | "Coming soon" requests are kept (v7) | Throw them away | It costs one small table and tells us which map to build next |

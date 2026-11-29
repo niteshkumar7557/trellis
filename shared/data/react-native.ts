@@ -1137,6 +1137,8 @@ export const reactNativeGoals: Goal[] = [
     subjectId: S,
     name: "All of React Native",
     blurb: "Everything, including animation, testing, performance, native code and running in production.",
+    // Every topic, optional ones too: "All" can't say "You can skip this" (QA 29 Nov 2026).
+    all: true,
     targets: ["rn-forms", "rn-platform", "rn-testing", "rn-animation", "rn-signin", "rn-push", "rn-perf", "rn-native", "rn-production"],
   },
 ];

@@ -111,6 +111,8 @@ export const sortByRoute = (list: Topic[]) => [...list].sort(byRoute);
  * subtopics inside those, and anything a needed subtopic needs in turn.
  */
 export function requiredFor(goal: Goal): Set<string> {
+  // "All of …": the whole subject, optional topics included (Goal.all says why).
+  if (goal.all) return new Set(topics.filter((t) => t.subjectId === goal.subjectId).map((t) => t.id));
   const seen = new Set<string>();
   const stack = [...goal.targets];
   while (stack.length) {
