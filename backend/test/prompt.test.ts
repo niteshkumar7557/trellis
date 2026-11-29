@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { topicById } from "@shared/data";
-import { experiencesFor } from "@shared/prompt";
+import { buildPrompt, experiencesFor } from "@shared/prompt";
 import type { Experience, Status } from "@shared/types";
 
 const flatList = topicById.get("rn-flatlist")!;
@@ -46,5 +46,18 @@ describe("experiencesFor", () => {
   it("puts the topic's own notes before the ones from underneath", () => {
     const mixed = [note("rn-state-updates", "clicked", 9), note("rn-flatlist", "hard", 1)];
     expect(ids(experiencesFor(flatList, mixed, learning))).toEqual(["rn-flatlist:hard:01", "rn-state-updates:clicked:09"]);
+  });
+});
+
+// QA 29 Nov 2026: no prompt said which version, so the student's AI could answer for an
+// old React Native, Redis with modules, or MongoDB before 9.0.
+describe("buildPrompt: the versions line", () => {
+  it.each([
+    ["rn-flatlist", "React Native 0.88"],
+    ["rd-str-setget", "Redis 8"],
+    ["mg-find", "MongoDB 9.0"],
+  ])("%s says %s", (id, version) => {
+    const text = buildPrompt(topicById.get(id)!, new Map(), [], [], []).text;
+    expect(text).toContain(`I'm using ${version}`);
   });
 });

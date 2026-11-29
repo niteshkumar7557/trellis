@@ -1054,6 +1054,8 @@ export const mongodb: SubjectFile = {
     id: S,
     name: "MongoDB",
     shortName: "MongoDB",
+    // Checked by the QA teachers against the official release notes, 29 Nov 2026.
+    versions: "MongoDB 9.0, with the current official drivers (Node.js driver 7, Go driver v2) and Mongoose 9",
     blurb: "The document database, from your first query to schema design, indexes and running it in production.",
   },
   topics: mongodbTopics,

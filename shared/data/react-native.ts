@@ -1161,6 +1161,8 @@ export const reactNative: SubjectFile = {
     id: S,
     name: "React Native",
     shortName: "React Native",
+    // Checked by the QA teachers against the official release notes, 29 Nov 2026.
+    versions: "React Native 0.88 with the New Architecture and Hermes, and Expo SDK 58 with Expo Router",
     blurb: "Mobile apps in JavaScript, from your first screen to the app stores.",
   },
   topics: reactNativeTopics,

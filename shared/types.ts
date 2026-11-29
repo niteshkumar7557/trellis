@@ -14,6 +14,12 @@ export interface Subject {
    * from scratch credits nothing.
    */
   source?: string;
+  /**
+   * The versions the topics are written for, said in every prompt ("I'm using …") so the
+   * student's AI doesn't answer for an old release (QA 29 Nov 2026: no prompt said which
+   * React Native, Redis or MongoDB). Update it when a subject's content is brought up to date.
+   */
+  versions?: string;
 }
 
 /**

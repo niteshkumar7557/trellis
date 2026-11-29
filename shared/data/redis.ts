@@ -713,6 +713,8 @@ export const redis: SubjectFile = {
     id: S,
     name: "Redis",
     shortName: "Redis",
+    // Checked by the QA teachers against the official release notes, 29 Nov 2026.
+    versions: "Redis 8, where JSON, search, time series and the probabilistic types are built in rather than separate modules",
     blurb: "The in-memory data store: data structures, persistence and running it in production.",
     source: "https://roadmap.sh/redis",
   },

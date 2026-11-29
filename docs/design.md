@@ -333,8 +333,10 @@ A prompt is **assembled, not generated**: no AI call. It is built in three parts
 instant, free, and the same facts always give the same prompt.
 
 1. **Known topics.** Template text filled in from your statuses: the topic and its big
-   topic, which of its prerequisites you're solid on, which are shaky or new, and, when
-   stuck, the likely gap (§8).
+   topic, **the versions the subject is written for** (*"I'm using React Native 0.88 with
+   the New Architecture…"*, so your AI doesn't answer for an old release), which of its
+   prerequisites you're solid on, which are shaky or new, and, when stuck, the likely gap
+   (§8).
 2. **Your experiences.**
    - What you told the helper about **this topic**: newest first, at most four lines.
    - Plus **what worked on the topics right underneath it**: at most two lines, "clicked"
