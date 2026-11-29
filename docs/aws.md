@@ -340,6 +340,12 @@ the redirect to a page load. Putting the headers and `_rsc` in the cache key kee
 kind of answer apart. Other query strings (a reset link's `?token=`) stay out of the key,
 so they are never stored at the edge.
 
+**So the server never sees those query strings: pages read them in the browser**
+(`useSearchParams`, inside `<Suspense>`). Found 29 Nov 2026: `/reset` and
+`/start/sort?only=unsorted` read theirs on the server, so every reset link said "This
+link is incomplete" and "Sort them" dealt the whole deck again. A new page that needs a
+query string must do the same.
+
 **Every deploy clears the cache** (`deploy/release.sh`, step 5). Next marks pages
 `s-maxage=31536000`, so the edges keep them for up to a year, and after a deploy an old
 page would ask for scripts the new server no longer has. `/*` counts as one path; the first
