@@ -1,7 +1,12 @@
-// Redis. The topic list follows the roadmap at https://roadmap.sh/redis (topic names
-// and grouping). Single commands are folded into the subtopic that uses them; the
-// summaries, mistakes, links and importance are ours.
+// Redis. Checked against Redis Open Source 8.12 (released 22 Nov 2026) and the redis.io
+// docs on 30 Nov 2026; the reasons for every change are in docs/subjects/redis.md.
+// Single commands are folded into the subtopic that uses them.
 // Reviewed content: change it in a pull request, not in passing.
+//
+// History: the first version (12 Nov 2026) took its topic names and grouping from
+// roadmap.sh. The redesign of 30 Nov 2026 kept those ids (students' check-ins point at
+// them), renamed what Redis itself renamed, and added what a 2026 learner needs and the
+// old list lacked (clients, caching patterns, Functions, vector sets); it credits nothing.
 
 import type { Edge, Goal } from "../types";
 import { big, edgesFrom, sub, type DifficultyTable, type RawTopic, type SubjectFile } from "./build";
@@ -20,7 +25,8 @@ export const redisTopics: RawTopic[] = [
   t("rd-roles", "rd-intro", "Cache, database and message broker", 15, true,
     "The three jobs Redis is asked to do, and how they differ.",
     ["Using one Redis for all three jobs without thinking about memory"],
-    ["message broker", "cache", "database"]),
+    // Not "cache" or "database": every Redis topic is about one or the other.
+    ["message broker", "cache or database"]),
   t("rd-usecases", "rd-intro", "Core use cases", 25, false,
     "Caching, sessions, counters, leaderboards, queues and real-time analytics.",
     ["Reaching for Redis before you have a speed or shape problem"],
@@ -37,6 +43,10 @@ export const redisTopics: RawTopic[] = [
     "The signs that Redis fits: speed, simple shapes, data that can expire.",
     ["Storing data that's bigger than the memory you can afford"],
     ["when to use", "choose redis"]),
+  t("rd-valkey", "rd-intro", "Licences, Valkey and forks", 15, true,
+    "Redis 8's choice of licence (AGPLv3, RSALv2 or SSPLv1), and Valkey, the BSD-licensed fork that started from Redis 7.2.",
+    ["Assuming Redis and Valkey stay command-for-command the same"],
+    ["valkey", "license", "licence", "agpl", "fork"]),
 
   B("rd-setup", "Getting started", "Installing Redis, starting it, and running your first commands."),
   t("rd-install", "rd-setup", "Installing Redis", 25, false,
@@ -106,11 +116,11 @@ export const redisTopics: RawTopic[] = [
     "LRANGE, LINDEX and LLEN.",
     ["LRANGE 0 -1 on a list with millions of items"],
     ["lrange", "lindex", "llen"]),
-  t("rd-lmove", "rd-lists", "Moving items: LMOVE", 15, true,
+  t("rd-lmove", "rd-lists", "Moving items: LMOVE", 15, false,
     "Moving an item from one list to another in one step, for reliable queues.",
     ["Popping then pushing in two commands, so a crash loses the item"],
     ["lmove", "rpoplpush", "blmove"]),
-  t("rd-list-more", "rd-lists", "More list commands", 15, true,
+  t("rd-list-more", "rd-lists", "Blocking pops and trimming", 15, false,
     "Blocking pops, trimming and inserting.",
     ["Polling in a loop instead of using a blocking pop"],
     ["blpop", "brpop", "ltrim", "linsert"]),
@@ -133,9 +143,9 @@ export const redisTopics: RawTopic[] = [
     ["Doing intersections in application code after fetching both sets"],
     ["sinter", "sunion", "sdiff", "intersection", "union"]),
   t("rd-set-more", "rd-sets", "More set commands", 10, true,
-    "Random members, moving members and storing results.",
+    "Random members, moving members, storing results, and expiring single members (SEXPIRE, new in Redis 8.12).",
     ["Not knowing SRANDMEMBER and SPOP differ"],
-    ["srandmember", "spop", "smove", "sinterstore"]),
+    ["srandmember", "spop", "smove", "sinterstore", "sexpire"]),
   t("rd-set-uses", "rd-sets", "Set use cases", 15, false,
     "Tags, unique visitors, friends in common.",
     ["Using a list where uniqueness matters"],
@@ -151,9 +161,9 @@ export const redisTopics: RawTopic[] = [
     ["HGETALL on a hash with thousands of fields"],
     ["hgetall", "hexists", "hkeys", "hvals"]),
   t("rd-hash-more", "rd-hashes", "More hash commands", 10, true,
-    "HINCRBY, HMGET, HSCAN and field expiry.",
-    ["Reading then writing to increment a field"],
-    ["hincrby", "hmget", "hscan"]),
+    "HINCRBY, HMGET, HSCAN, and expiring single fields (HEXPIRE since 7.4; HGETEX and HSETEX since 8.0).",
+    ["Reading then writing to increment a field", "Expecting EXPIRE on the key to time out one field"],
+    ["hincrby", "hmget", "hscan", "hexpire", "hgetex", "hsetex", "field expiry"]),
   t("rd-hash-uses", "rd-hashes", "Hash use cases", 15, false,
     "User profiles, sessions and objects you update a piece at a time.",
     ["Nesting objects, which hashes can't do"],
@@ -192,6 +202,24 @@ export const redisTopics: RawTopic[] = [
     ["Every cached key expiring at the same second"],
     ["expiration", "expired keys", "cache expiry", "stampede"]),
 
+  B("rd-app", "Redis from your code", "Connecting from an application, and the patterns apps build on Redis: caching, locks, client-side caching."),
+  t("rd-clients", "rd-app", "Client libraries and connections", 30, false,
+    "Connecting with the official client for your language (redis-py, node-redis, go-redis, Jedis or Lettuce), reusing connections, and reconnecting.",
+    ["Opening a new connection for every request", "Not handling a dropped connection"],
+    ["client library", "redis-py", "node-redis", "ioredis", "go-redis", "jedis", "lettuce", "connection pool", "pooling"]),
+  t("rd-cache-patterns", "rd-app", "Caching patterns", 35, false,
+    "Cache-aside, write-through and invalidation: when the app fills the cache, and how stale data leaves it.",
+    ["Never invalidating, so users see stale data", "Every request missing at once when a hot key expires"],
+    ["cache-aside", "cache aside", "write-through", "write through", "cache invalidation", "invalidation"]),
+  t("rd-locks", "rd-app", "Distributed locks", 30, true,
+    "A lock with SET NX PX and a random value, releasing it safely, and the limits of Redlock.",
+    ["Releasing a lock another client now holds", "A lock with no expiry that outlives a crashed client"],
+    ["distributed lock", "distributed locks", "redlock", "mutex", "lock"]),
+  t("rd-client-cache", "rd-app", "Client-side caching", 20, true,
+    "Keeping hot values in the app's own memory, with Redis telling the client when they change (CLIENT TRACKING over RESP3).",
+    ["Caching on the client with no invalidation", "Assuming every client library supports it"],
+    ["client-side caching", "client side caching", "client tracking", "resp3"]),
+
   B("rd-atomic", "Atomicity and batching", "Why commands don't interleave, and sending many at once."),
   t("rd-atomicity", "rd-atomic", "Atomicity in Redis", 25, false,
     "Each command runs whole, one at a time, so a single command is never half-done.",
@@ -220,7 +248,7 @@ export const redisTopics: RawTopic[] = [
     ["Retrying forever with no limit"],
     ["optimistic locking", "check and set", "cas"]),
 
-  B("rd-lua", "Lua scripting", "Running a small script inside Redis, atomically."),
+  B("rd-lua", "Scripting: Lua and Functions", "Running a small script inside Redis, atomically: sent each time, or loaded once as a function."),
   t("rd-eval", "rd-lua", "EVAL", 40, false,
     "Running a Lua script that reads and writes keys in one step.",
     ["Hard-coding key names instead of passing them as KEYS"],
@@ -233,6 +261,10 @@ export const redisTopics: RawTopic[] = [
     "Rate limiters, compare-and-set and other logic that must not interleave.",
     ["Long scripts that block every other client"],
     ["rate limiter", "lua use"]),
+  t("rd-functions", "rd-lua", "Redis Functions", 25, true,
+    "Named, versioned libraries loaded once with FUNCTION LOAD and called with FCALL, kept in persistence and copied to replicas.",
+    ["Re-sending the same script with EVAL on every deploy", "Forgetting a loaded library survives restarts and replicas"],
+    ["function load", "fcall", "redis functions"]),
 
   B("rd-pubsub", "Pub/Sub", "Broadcasting messages to whoever is listening right now."),
   t("rd-publish", "rd-pubsub", "Publishing", 15, false,
@@ -251,6 +283,14 @@ export const redisTopics: RawTopic[] = [
     "Live notifications and chat, and when you need Streams instead.",
     ["Using Pub/Sub where losing a message matters"],
     ["notifications", "chat", "broadcast"]),
+  t("rd-keyspace", "rd-pubsub", "Keyspace notifications", 20, true,
+    "Pub/Sub messages when keys change or expire, switched on with notify-keyspace-events.",
+    ["Relying on an expiry event at the exact second the key should go", "Forgetting they're off by default"],
+    ["keyspace notification", "keyspace notifications", "keyspace events", "notify-keyspace-events"]),
+  t("rd-sharded-pubsub", "rd-pubsub", "Sharded Pub/Sub", 15, true,
+    "SPUBLISH and SSUBSCRIBE: channels tied to a Cluster slot, so a message stays on one shard.",
+    ["Using plain PUBLISH in a big Cluster, so every message goes to every node"],
+    ["spublish", "ssubscribe", "sharded pub/sub", "shard channel"]),
 
   // ------------------------------------------------------------ advanced structures
   B("rd-bitmaps", "Bitmaps", "Treating a string as a row of bits for very compact flags."),
@@ -294,10 +334,10 @@ export const redisTopics: RawTopic[] = [
     "Reading a stretch of history and measuring the stream.",
     ["Letting a stream grow forever without trimming"],
     ["xrange", "xlen", "xtrim"]),
-  t("rd-consumer-groups", "rd-streams", "Consumer groups", 40, true,
-    "Sharing a stream's work across consumers and acknowledging entries.",
-    ["Never acknowledging, so entries pile up as pending"],
-    ["consumer group", "xgroup", "xreadgroup", "xack"]),
+  t("rd-consumer-groups", "rd-streams", "Consumer groups", 45, false,
+    "Sharing a stream's work across consumers, acknowledging entries, and finding and claiming stuck ones (XPENDING, XCLAIM, XAUTOCLAIM).",
+    ["Never acknowledging, so entries pile up as pending", "Leaving a crashed consumer's entries pending forever"],
+    ["consumer group", "xgroup", "xreadgroup", "xack", "xpending", "xclaim", "xautoclaim"]),
   t("rd-stream-uses", "rd-streams", "Stream use cases", 15, false,
     "Event logs, activity feeds and reliable job queues.",
     ["Using Streams for a simple fire-and-forget broadcast"],
@@ -361,7 +401,7 @@ export const redisTopics: RawTopic[] = [
     ["rdb vs aof", "trade-offs", "which persistence"]),
   t("rd-hybrid", "rd-persist", "Hybrid persistence", 15, true,
     "Using both: an RDB preamble with an AOF tail.",
-    ["Not knowing it's the default in recent versions"],
+    ["Turning the RDB preamble off and losing the faster restart"],
     ["hybrid", "aof-use-rdb-preamble"]),
 
   B("rd-ha", "Replication and high availability", "Copies of your data on other servers, and failing over when one dies."),
@@ -402,14 +442,10 @@ export const redisTopics: RawTopic[] = [
     "Watching every command live, for debugging only.",
     ["Leaving MONITOR running on a busy production server"],
     ["monitor command"]),
-  t("rd-insight", "rd-monitor", "RedisInsight", 20, true,
-    "The official GUI for browsing keys and watching the server.",
+  t("rd-insight", "rd-monitor", "Redis Insight", 20, true,
+    "The official GUI for browsing keys, running commands and profiling the server.",
     ["Browsing a huge keyspace in a GUI on production"],
-    ["redisinsight", "gui"]),
-  t("rd-commander", "rd-monitor", "Redis Commander", 10, true,
-    "A lightweight web UI for looking at keys.",
-    ["Exposing the web UI without a password"],
-    ["redis commander"]),
+    ["redis insight", "redisinsight", "gui"]),
   t("rd-memory", "rd-monitor", "Memory management", 30, false,
     "Where memory goes, and keeping keys and values small.",
     ["Not noticing a few giant keys use most of the memory"],
@@ -431,21 +467,25 @@ export const redisTopics: RawTopic[] = [
     ["Finding out memory is full from your users"],
     ["monitoring", "alerts", "prometheus", "grafana"]),
 
-  B("rd-modules", "Redis modules", "Extensions that add JSON, search, time series and probabilistic types."),
-  t("rd-json", "rd-modules", "RedisJSON", 30, false,
+  B("rd-modules", "Built in since Redis 8", "JSON, the Query Engine, time series, probabilistic types and vector sets: separate modules before Redis 8, part of Redis Open Source now."),
+  t("rd-json", "rd-modules", "JSON documents", 30, false,
     "Storing and updating JSON documents by path.",
     ["Using JSON documents where a hash would do"],
     ["redisjson", "json"]),
-  t("rd-search", "rd-modules", "Redis Search", 45, false,
-    "Indexing hashes and JSON for full-text and field queries.",
-    ["Creating an index that matches no keys because of the prefix"],
-    ["search", "redisearch", "full-text", "ft.search", "index"]),
-  t("rd-timeseries", "rd-modules", "RedisTimeSeries", 25, true,
+  t("rd-search", "rd-modules", "Redis Query Engine", 45, false,
+    "Indexing hashes and JSON with FT.CREATE for full-text, numeric, tag and vector queries with FT.SEARCH and FT.AGGREGATE.",
+    ["Creating an index that matches no keys because of the prefix", "Expecting more than the first 10 results without LIMIT"],
+    ["query engine", "search", "redisearch", "full-text", "ft.search", "ft.create", "index"]),
+  t("rd-vectors", "rd-modules", "Vector sets", 30, true,
+    "Storing embeddings and finding the most similar items with VADD and VSIM, a data type new in Redis 8.",
+    ["Mixing vectors of different dimensions", "Expecting exact nearest neighbours from an approximate index"],
+    ["vector set", "vector sets", "vadd", "vsim", "embedding", "embeddings", "similarity"]),
+  t("rd-timeseries", "rd-modules", "Time series", 25, true,
     "Storing timestamped samples with downsampling and retention.",
     ["Storing time series in sorted sets by hand"],
     ["timeseries", "time series"]),
-  t("rd-bloom", "rd-modules", "RedisBloom", 25, true,
-    "Bloom filters and friends: 'definitely not' or 'probably yes' in little memory.",
+  t("rd-bloom", "rd-modules", "Probabilistic types", 25, true,
+    "Bloom and cuckoo filters, count-min sketch, top-k and t-digest: 'definitely not' or 'probably yes' in little memory.",
     ["Expecting a Bloom filter to never give a false positive"],
     ["bloom", "bloom filter", "redisbloom", "cuckoo"]),
 
@@ -467,19 +507,19 @@ export const redisTopics: RawTopic[] = [
     ["Keeping the replica in the same place as the primary"],
     ["disaster recovery", "dr", "region"]),
 
-  B("rd-enterprise", "Redis Enterprise", "The commercial edition, and when its extra features are worth it."),
-  t("rd-ent-when", "rd-enterprise", "When to consider Enterprise", 15, false,
-    "The signs you've outgrown open-source Redis.",
+  B("rd-enterprise", "Redis Software and Cloud", "Redis's commercial products (Redis Software, formerly Redis Enterprise, and Redis Cloud), and when their extra features are worth it."),
+  t("rd-ent-when", "rd-enterprise", "When to go commercial", 15, false,
+    "The signs you've outgrown Redis Open Source: Active-Active, Flex, managed operations and support.",
     ["Buying features before you need them"],
-    ["enterprise", "redis enterprise", "redis cloud"]),
+    ["redis software", "enterprise", "redis enterprise", "redis cloud"]),
   t("rd-active-active", "rd-enterprise", "Active-Active geo-distribution", 20, true,
     "Writable copies in several regions that merge their changes.",
     ["Expecting no conflicts between regions"],
     ["active-active", "geo distribution", "crdt"]),
-  t("rd-flash", "rd-enterprise", "Redis on Flash", 15, true,
-    "Keeping colder values on SSD to cut memory costs.",
-    ["Expecting in-memory speed for values on flash"],
-    ["redis on flash", "flash", "auto tiering"]),
+  t("rd-flash", "rd-enterprise", "Redis Flex: RAM plus SSD", 15, true,
+    "Keeping hot keys in RAM and colder ones on SSD to cut memory costs (once called Redis on Flash).",
+    ["Expecting in-memory speed for values on SSD"],
+    ["redis flex", "redis on flash", "flash", "auto tiering"]),
   t("rd-compliance", "rd-enterprise", "Security and compliance", 15, true,
     "The extra controls regulated teams ask for.",
     ["Assuming open-source Redis can't be run securely"],
@@ -495,7 +535,7 @@ export const redisTopics: RawTopic[] = [
 export const redisDifficulty: DifficultyTable = {
   // What is Redis? Reading and orientation: nothing to get wrong yet.
   "rd-what": "easy", "rd-roles": "easy", "rd-usecases": "easy", "rd-features": "easy",
-  "rd-vs": "easy", "rd-when": "easy",
+  "rd-vs": "easy", "rd-when": "easy", "rd-valkey": "easy",
   // Getting started: one-liners. (Windows needs WSL or Docker, still a quick fix.)
   "rd-install": "easy", "rd-server": "easy", "rd-cli": "easy", "rd-first-commands": "easy",
   // Basic operations. Expiry is the first gotcha: SET drops a TTL, and TTL's -1 / -2 replies.
@@ -509,20 +549,24 @@ export const redisDifficulty: DifficultyTable = {
   // Sets and hashes: small, familiar shapes.
   "rd-set-addrem": "easy", "rd-set-members": "easy", "rd-set-ops": "easy", "rd-set-more": "easy",
   "rd-set-uses": "easy",
-  "rd-hash-fields": "easy", "rd-hash-whole": "easy", "rd-hash-more": "easy", "rd-hash-uses": "easy",
+  "rd-hash-fields": "easy", "rd-hash-whole": "easy", "rd-hash-more": "medium", "rd-hash-uses": "easy",
   // Sorted sets: ZRANGE's BYSCORE / REV / exclusive "(" bounds are a classic source of confusion.
   "rd-zset-scores": "easy", "rd-zset-ranges": "medium", "rd-zset-more": "medium", "rd-zset-uses": "medium",
   // Key management: KEYS vs SCAN (cursors, duplicates) and how expired keys really go away.
   "rd-naming": "easy", "rd-pattern": "medium", "rd-expiration": "medium",
+  // From your code: pools and reconnects are a gotcha; invalidation is the classic hard
+  // problem of caching; a correct lock (and what Redlock can't promise) is distribution.
+  "rd-clients": "medium", "rd-cache-patterns": "medium", "rd-locks": "hard", "rd-client-cache": "hard",
   // Atomicity: needs a picture of the single-threaded loop and round trips.
   "rd-atomicity": "medium", "rd-pipelining": "medium", "rd-batch": "easy",
   // Transactions: no rollback surprises people; WATCH and optimistic locking are concurrency.
-  "rd-multi": "medium", "rd-watch": "hard", "rd-optimistic": "hard",
+  "rd-multi": "medium", "rd-watch": "medium", "rd-optimistic": "hard",
   // Lua: a second language, KEYS vs ARGV, and what "atomic script" costs.
-  "rd-eval": "hard", "rd-evalsha": "medium", "rd-lua-uses": "medium",
+  "rd-eval": "hard", "rd-evalsha": "medium", "rd-lua-uses": "medium", "rd-functions": "medium",
   // Pub/Sub: publishing is one command; a subscribed connection can't do anything else, and
   // messages are fire-and-forget, which people discover in production.
   "rd-publish": "easy", "rd-subscribe": "medium", "rd-pubsub-more": "medium", "rd-pubsub-uses": "medium",
+  "rd-keyspace": "medium", "rd-sharded-pubsub": "medium",
   // Bitmaps: thinking in bit offsets, and BITCOUNT ranges counting bytes, not bits.
   "rd-bits": "medium", "rd-bitcount": "medium", "rd-bitop": "medium", "rd-bitmap-uses": "medium",
   // HyperLogLog: the commands are tiny; trusting an approximate count is the new idea.
@@ -534,18 +578,19 @@ export const redisDifficulty: DifficultyTable = {
   "rd-geoadd": "easy", "rd-geosearch": "medium", "rd-geo-more": "easy", "rd-geo-uses": "easy",
   // Persistence: fork, fsync and rewrite behaviour are operations knowledge, new to most.
   "rd-no-persist": "easy", "rd-rdb": "medium", "rd-save-interval": "easy", "rd-rdb-practice": "medium",
-  "rd-aof": "medium", "rd-aof-rewrite": "hard", "rd-aof-corrupt": "hard", "rd-aof-uses": "medium",
+  "rd-aof": "medium", "rd-aof-rewrite": "hard", "rd-aof-corrupt": "medium", "rd-aof-uses": "medium",
   "rd-rdb-vs-aof": "medium", "rd-hybrid": "medium",
   // High availability: failover, quorum and hash slots are distributed systems.
   "rd-replication": "medium", "rd-sentinel": "hard", "rd-cluster": "hard",
   // Security: ACL rules have their own syntax; TLS means certificates, which trip everyone.
-  "rd-auth": "medium", "rd-net-security": "medium", "rd-tls": "hard",
+  "rd-auth": "medium", "rd-net-security": "medium", "rd-tls": "medium",
   // Monitoring: the tools are easy to open; reading memory use and tuning it is not.
-  "rd-info": "easy", "rd-monitor-cmd": "easy", "rd-insight": "easy", "rd-commander": "easy",
+  "rd-info": "easy", "rd-monitor-cmd": "easy", "rd-insight": "easy",
   "rd-memory": "hard", "rd-maxmemory": "medium", "rd-slowlog": "medium", "rd-benchmark": "medium",
   "rd-monitoring": "medium",
-  // Modules: each one is a small product; Search has its own schema and query language.
-  "rd-json": "medium", "rd-search": "hard", "rd-timeseries": "medium", "rd-bloom": "medium",
+  // Built-in types: each one is a small product; the Query Engine has its own schema and
+  // query language; vector sets need the idea of approximate similarity.
+  "rd-json": "medium", "rd-search": "hard", "rd-vectors": "medium", "rd-timeseries": "medium", "rd-bloom": "medium",
   // Production: careful work; disaster recovery needs everything above at once.
   "rd-conf": "medium", "rd-backup": "medium", "rd-upgrade": "medium", "rd-disaster": "hard",
   // Enterprise: deciding is easy; Active-Active (conflict-free replicated data) is not.
@@ -579,6 +624,9 @@ export const redisEdges: Edge[] = edgesFrom(
     ["rd-lmove", "rd-list-pushpop"],
     ["rd-list-more", "rd-list-pushpop"],
     ["rd-list-uses", "rd-list-read"],
+    // A job queue is a blocking pop, and a reliable one moves the item with LMOVE (QA 29 Nov 2026).
+    ["rd-list-uses", "rd-list-more"],
+    ["rd-list-uses", "rd-lmove"],
     ["rd-set-addrem", "rd-types"],
     ["rd-set-members", "rd-set-addrem"],
     ["rd-set-ops", "rd-set-members"],
@@ -604,10 +652,15 @@ export const redisEdges: Edge[] = edgesFrom(
     ["rd-eval", "rd-atomicity"],
     ["rd-evalsha", "rd-eval"],
     ["rd-lua-uses", "rd-eval"],
-    ["rd-publish", "rd-cli"],
+    // After the basics of keys, not straight after redis-cli: it put Pub/Sub ahead of Strings
+    // on the route (QA 29 Nov 2026).
+    ["rd-publish", "rd-keys-rw"],
     ["rd-subscribe", "rd-publish"],
     ["rd-pubsub-more", "rd-subscribe"],
     ["rd-pubsub-uses", "rd-subscribe"],
+    ["rd-keyspace", "rd-subscribe"],
+    ["rd-sharded-pubsub", "rd-subscribe"],
+    ["rd-functions", "rd-eval"],
     ["rd-bits", "rd-str-setget"],
     ["rd-bitcount", "rd-bits"],
     ["rd-bitop", "rd-bits"],
@@ -648,15 +701,30 @@ export const redisEdges: Edge[] = edgesFrom(
     ["rd-tls", "rd-net-security"],
     ["rd-info", "rd-cli"],
     ["rd-monitor-cmd", "rd-cli"],
-    // A GUI client connects to the server the same way redis-cli does.
-    ["rd-commander", "rd-cli"],
     ["rd-memory", "rd-info"],
-    ["rd-maxmemory", "rd-memory"],
+    // Choosing an eviction policy needs expiry, not the whole of memory analysis (QA 29 Nov
+    // 2026: it sat behind Memory management, a hard topic, so caching apps reached it late).
     ["rd-maxmemory", "rd-expiration"],
     ["rd-slowlog", "rd-info"],
     ["rd-monitoring", "rd-info"],
     ["rd-json", "rd-hash-fields"],
     ["rd-search", "rd-hash-fields"],
+    // An index covers the keys whose names start with its PREFIX.
+    ["rd-search", "rd-naming"],
+    ["rd-vectors", "rd-types"],
+    ["rd-valkey", "rd-what"],
+    // From your code: you've typed commands by hand before an app sends them.
+    ["rd-clients", "rd-first-commands"],
+    // Cache-aside is string caching with a lifetime, done by the app...
+    ["rd-cache-patterns", "rd-clients"],
+    ["rd-cache-patterns", "rd-str-uses"],
+    ["rd-cache-patterns", "rd-expiration"],
+    // ...and a cache with the default noeviction starts refusing writes when memory fills.
+    ["rd-cache-patterns", "rd-maxmemory"],
+    // A lock is SET with NX and PX.
+    ["rd-locks", "rd-str-setget"],
+    ["rd-locks", "rd-clients"],
+    ["rd-client-cache", "rd-cache-patterns"],
     ["rd-conf", "rd-rdb-vs-aof"],
     ["rd-conf", "rd-auth"],
     ["rd-backup", "rd-rdb"],
@@ -683,6 +751,13 @@ export const redisEdges: Edge[] = edgesFrom(
     ["rd-no-persist", "rd-rdb"],
     ["rd-timeseries", "rd-zset-scores"],
     ["rd-bloom", "rd-set-members"],
+    ["rd-maxmemory", "rd-memory"],
+    ["rd-clients", "rd-auth"],
+    // A safe unlock checks the value and deletes in one step: a small script.
+    ["rd-locks", "rd-eval"],
+    ["rd-keyspace", "rd-expiration"],
+    ["rd-sharded-pubsub", "rd-cluster"],
+    ["rd-vectors", "rd-search"],
   ],
 );
 
@@ -691,19 +766,28 @@ export const redisGoals: Goal[] = [
     id: "goal-rd-app",
     subjectId: S,
     name: "Use Redis in my app",
-    blurb: "Caching, sessions, counters, leaderboards and queues, done safely.",
-    targets: ["rd-strings", "rd-lists", "rd-hashes", "rd-zsets", "rd-keys", "rd-atomic", "rd-pubsub"],
+    blurb: "Connect from your code and cache well: sessions, counters, leaderboards and queues, done safely.",
+    // Clients, caching with an eviction policy, and a password: the QA teacher found none
+    // of them on this goal (29 Nov 2026).
+    targets: ["rd-strings", "rd-lists", "rd-hashes", "rd-zsets", "rd-keys", "rd-app", "rd-atomic", "rd-pubsub", "rd-security"],
+  },
+  {
+    id: "goal-rd-prod",
+    subjectId: S,
+    name: "Run Redis in production",
+    blurb: "Persistence, replication and failover, security, memory and monitoring, backups and upgrades.",
+    targets: ["rd-persist", "rd-ha", "rd-security", "rd-monitor", "rd-prod"],
   },
   {
     id: "goal-rd-full",
     subjectId: S,
-    name: "The whole Redis roadmap",
-    blurb: "Every data structure, persistence, high availability and production.",
+    name: "All of Redis",
+    blurb: "Everything: every data structure, scripting, the built-in types, persistence, high availability and production.",
     // Every topic, optional ones too: "The whole" can't say "You can skip this" (QA 29 Nov 2026).
     all: true,
     targets: [
       "rd-tx", "rd-lua", "rd-bitmaps", "rd-hll", "rd-streams", "rd-geo", "rd-monitor",
-      "rd-modules", "rd-enterprise", "rd-pubsub",
+      "rd-modules", "rd-enterprise", "rd-pubsub", "rd-app", "rd-prod",
     ],
   },
 ];
@@ -713,10 +797,9 @@ export const redis: SubjectFile = {
     id: S,
     name: "Redis",
     shortName: "Redis",
-    // Checked by the QA teachers against the official release notes, 29 Nov 2026.
-    versions: "Redis 8, where JSON, search, time series and the probabilistic types are built in rather than separate modules",
+    // Checked against the Redis Open Source 8.12 release notes, 30 Nov 2026.
+    versions: "Redis Open Source 8.12 (Redis 8, where JSON, the Query Engine, time series, the probabilistic types and vector sets are built in, not separate modules)",
     blurb: "The in-memory data store: data structures, persistence and running it in production.",
-    source: "https://roadmap.sh/redis",
   },
   topics: redisTopics,
   difficulty: redisDifficulty,
