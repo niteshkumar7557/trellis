@@ -86,6 +86,7 @@ describe("POST /api/helper/:subjectId/messages", () => {
       outcome: null,
       experiences: [],
       help: null,
+      query: null,
       said: "I'm lost on what comes after FlatList",
     });
     await request(app).post(URL).set(AUTH).send({ text: "I'm lost on what comes after FlatList" });

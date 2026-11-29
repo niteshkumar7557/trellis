@@ -431,8 +431,8 @@ root (`frontend/Dockerfile`, `frontend/Dockerfile.dockerignore`), so it can copy
 
 ### The helper (design.md §7; `shared/helper.ts` + `useHelper.ts` + `Chat.tsx`)
 
-- **The stand-in for the AI.** `respond(input, ctx)` routes by patterns (explain, app
-  guide, why stuck, skip, a report with an outcome, next) and reads with `parse.ts`. On the
+- **The stand-in for the AI.** `respond(input, ctx)` routes by patterns (questions about
+  the map, explain, app guide, why stuck, skip, a report with an outcome, next) and reads with `parse.ts`. On the
   backend, one GLM 5 call (Amazon Bedrock) reads each typed message instead, and these
   rules are its fallback (backend-design.md §5). `afterSave()` writes the follow-up.
 - **The flow:** a report gets **one question** first ("What's confusing about it?" / "What's
@@ -459,6 +459,17 @@ root (`frontend/Dockerfile`, `frontend/Dockerfile.dockerignore`), so it can copy
   question still follows. Search's "Ask the helper" goes through the store's `asking`.
 - Prompt cards in the chat are **folded to one line** (Copy · ChatGPT · Claude) and unfold
   to the three parts.
+- **Questions about the map** (design.md §7, 29 Nov 2026) can add two cards:
+  - `topics` (`TopicsCard`): one row per topic, with its status mark, status and minutes; a
+    tap calls `onOpen(id)`, which opens the topic's sheet, so the map lights its path. Live
+    in old messages too: opening a topic changes nothing.
+  - `offmap` (`OffMapCard`): a general prompt for something not on the map (`generalPrompt`
+    in `shared/prompt.ts`, tagged "Not on your map") and **Ask for it to be added**, which
+    calls the store's `requestSubject` with `"<Subject> topic: <words>"` (the same
+    `subject_requests` table as /start; demo mode saves nothing). "Asked" is kept only until
+    a reload.
+  - The Android app draws both too (`mobile/src/helper/GuideCards.tsx`); an app from
+    before 29 Nov 2026 shows only the reply's text, which always names the topics.
 
 ### Prompts (design.md §9; `shared/prompt.ts`)
 

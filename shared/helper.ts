@@ -8,21 +8,28 @@
 // "the Reading" below. The backend reads typed messages with GLM 5 when it can (M5) and
 // with readByRules() otherwise; the replies always come from replyFor().
 
-import { bigOf, kids, subjectById, topicById } from "./data";
+import { bigOf, goalsOf, isBig, kids, subjectById, subjects, topicById } from "./data";
 import {
   claimSource,
+  helpsOf,
   importanceOf,
   isFooting,
+  isReady,
+  neededBy,
+  needsOf,
   nextTopic,
   pastUnlocks,
+  prerequisitesOf,
   requiredFor,
   revealed,
   sortByRoute,
+  STATUS_LABEL,
+  summarise,
   statusOf,
   suspectsFor,
   type Suspect,
 } from "./graph";
-import { declines, findTopic, leadsWithReport, namedWords, readKind, readOutcome, reasonIn, tidy } from "./parse";
+import { declines, findTopic, leadsWithReport, matchTopics, minutesIn, namedWords, queryIn, readKind, readOutcome, reasonIn, tidy } from "./parse";
 import type { ChatMessage, CheckIn, Claim, Experience, ExperienceKind, Goal, Outcome, Proposal, Status, SubjectId } from "./types";
 
 export interface HelperContext {
@@ -70,7 +77,22 @@ const QUESTION: Record<"stuck" | "partly" | "got" | "unstuck", { text: string; k
 // the AI was down": only the reading can differ, never the rules. respond() is the two
 // steps together, for the frontend's demo mode.
 
-export type ReadingPath = "report" | "answer" | "next" | "skip" | "why_stuck" | "explain" | "app_help" | "other";
+export type ReadingPath =
+  | "report"
+  | "answer"
+  | "next"
+  | "skip"
+  | "why_stuck"
+  | "explain"
+  | "app_help"
+  // Questions about the map (helper-guidance.md §3, design.md §7): answered from the
+  // graph and the student's record, never by explaining the subject.
+  | "needs" // "what do I need for X?", "am I ready for X?", "do I need X for Y?"
+  | "after" // "what comes after X?", "what does X unlock?"
+  | "coverage" // "is X on my map?", "where is X?", "how hard is X?"
+  | "progress" // "how much is left?", "what have I done this week?", "what am I stuck on?"
+  | "plan" // "I have 2 hours", "what can I skip?", "which goal?", "I'm overwhelmed"
+  | "other";
 
 /** What a message says, whoever read it. replyFor() decides everything from this. */
 export interface Reading {
@@ -90,6 +112,12 @@ export interface Reading {
   experiences: { kind: ExperienceKind; text: string; line: string }[];
   /** For app_help: which entry of the guide answers it. */
   help: HelpTopic | null;
+  /**
+   * The student's words for the thing they asked about ("Atlas Device Sync"), or null.
+   * It carries a name that isn't on the map, which no topic id can: the model must never
+   * invent an id, and "not on your map" is exactly the case where there is none.
+   */
+  query: string | null;
   /** The student's words, kept as the check-in's text. */
   said: string;
 }
@@ -101,6 +129,27 @@ const SKIP = /\b(skip|skippable|ignore|leave out|need to (learn|know|do))\b/i;
 const ASKING = /\b(please|pls|explain|teach|tell|me|about|what|whats|what's|is|are|was|how|does|do|to|can|could|you|why|work|works|mean|means|again)\b/gi;
 const WHY_STUCK = /(why (am i|i'?m) stuck|what'?s (wrong|holding me back|in the way)|why can'?t i (get|understand))/i;
 
+// Questions about the map. Checked BEFORE the outcome words: "which topics need to be
+// done…" contains "done", and was read as "I'm done" (helper-guidance.md §1). Each one is
+// a question shape, not a topic word, so a report ("finished X, what's next?") still
+// leads with its report and is read as one (see readByRules).
+const NEEDS =
+  /\b(what|wat|wht|which)\b[^?]*\b(need|needs|needed|required|have to|must)\b|\b(what|wat|wht|which)\b[^?]*\b(before|b4)\b|\bready for\b|\bhow far (am i |is it |are we )?(from|to)\b|\bprereq|\bdo i need\b.+\bfor\b|\bis\b.+\bneeded for\b|\b(learn|do|study|start with)\b.+\bor\b.+\bfirst\b/i;
+const AFTER = /\bwhat (comes|is|'s|do i (learn|do|study)) after\b|\bafter (i('?ve| have)? )?(finish|learn|do|know)\b|\bunlocks?\b|\bleads? to\b|\bbuilds? on\b/i;
+const COVERAGE =
+  /\b(on|in) (my|the|this|your) (map|route|goal|roadmap|list)\b|\bpart of (my|the|this) (goal|map|route)\b|\b(does|do|will|is|can) (my |the |this |your )?(map|trellis|route|goal|it|you) (have|has|cover|include|teach|contain|mention|show)|\bis there\b|\bwhere (is|are|'s|do i find|can i find)\b|\b(is|are)\b[^?]*\b(covered|included)\b|\bwhat'?s (in|inside)\b|\bwhat is (in|inside)\b|\bhow (hard|difficult|long|big) (is|are|does|do|will)\b/i;
+const PROGRESS =
+  /\bhow (much|many)\b[^?]*\b(left|done|remaining|to go|finished)\b|\bhow far along\b|\bmy progress\b|\bwhat (have|did) i (done|do|finish|finished|cover|covered|learn|learned|learnt|study|studied)\b|\bwhere am i\b|\bhow am i doing\b|\bwhat am i stuck on\b|\bwhat'?s (shaky|stuck)\b|\bwhich (topics )?(are|am i) (shaky|stuck)\b|\bweakest\b|\bhow long (will|would|does|is) (my|the|this) goal\b|\bhow long (until|till) i('?m| am)? (done|finish)/i;
+// Planning (helper-guidance.md §3 E). With minutes in the message ("I have 2 hours"), or one
+// of these shapes. "What can I skip?" without a topic is about the whole goal; "can I skip
+// X?" stays the skip path.
+const PLAN = /\bwhat (else )?(can|could|should) i skip\b|\bwhich (topics )?can i skip\b|\bwhat'?s skippable\b|\b(which|what) goal\b|\bdifference between (the )?goals\b|\bcompare (the )?goals\b|\boverwhelm|\btoo much\b|\bwhere do i even\b|\bdon'?t know where to (start|begin)\b/i;
+// With minutes, a question shape too: "got flatlist done in 30 mins" is a report.
+const PLAN_TIME = /\b(what|wat|should|plan|spend|free|get through|fit)\b|\?/i;
+
+// "Do I need X for Y?", "should I learn X or Y first?": two topics to compare.
+const PAIR = [/\bdo i need (.+?) (?:for|before) (.+)/i, /\bis (.+?) needed (?:for|before) (.+)/i, /\b(?:learn|do|study|start with) (.+?) or (.+?) first\b/i];
+
 const reading = (path: ReadingPath, said: string, over: Partial<Reading> = {}): Reading => ({
   path,
   topicIds: [],
@@ -108,6 +157,7 @@ const reading = (path: ReadingPath, said: string, over: Partial<Reading> = {}): 
   outcome: null,
   experiences: [],
   help: null,
+  query: null,
   said,
   ...over,
 });
@@ -128,10 +178,22 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
     return reading("answer", text, { experiences: experiencesInAnswer(text, pending.kind) });
   }
 
+  // A question about the map: what something needs, what it opens, whether it's there.
+  // Unless the message leads with a report ("finished X, what comes after?"): then it is a
+  // check-in first, as before.
+  // Time to plan is checked even then: "I got 30 mins, what should I study?" opens with
+  // "got" but reports nothing.
+  const planning = minutesIn(text) !== null && PLAN_TIME.test(text);
+  const guidance = planning || !(outcome && leadsWithReport(text)) ? questionAbout(text, ctx) : null;
+  if (guidance) return guidance;
+
   if (EXPLAIN.test(text) && !NEXT.test(text)) {
+    // Find the topic without the asking words that lead the message: "explain" is a keyword
+    // of "Reading explain()", so "explain graphql" got a prompt for explain() (29 Nov 2026).
+    const about = findTopic(text.replace(/^\s*(please )?(explain|teach me|tell me about)\b/i, " "), ctx.subjectId);
     const faq = helpTopicIn(text);
-    if (faq && !found.topicId) return reading("app_help", text, { help: faq });
-    return reading("explain", text, { topicIds: named, bigId: found.bigId });
+    if (faq && !about.topicId) return reading("app_help", text, { help: faq });
+    return reading("explain", text, { topicIds: about.topicId ? [about.topicId] : [], bigId: about.bigId });
   }
 
   // A report on a topic outranks a guide entry: "went through threads… why does it keep
@@ -170,6 +232,47 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
   return reading("other", text, { topicIds: named });
 }
 
+/**
+ * The rules' reading of a question about the map, or null when it isn't one. The topic is
+ * found with matchTopics() (every word accounted for), not findTopic()'s best guess: a
+ * question about something not on the map must come back with no topic, so the reply can
+ * say so (helper-guidance.md §3 C).
+ */
+function questionAbout(text: string, ctx: HelperContext): Reading | null {
+  // Planning and progress first: they name no topic, and "what have I done" holds "done".
+  if (PLAN.test(text) || (minutesIn(text) !== null && PLAN_TIME.test(text))) return reading("plan", text);
+  if (PROGRESS.test(text)) return reading("progress", text);
+
+  const ask = (path: ReadingPath, query: string | null): Reading => {
+    const m = query ? matchTopics(query, ctx.subjectId) : { found: [] };
+    const id = m.found[0];
+    const t = id ? topicById.get(id)! : null;
+    return reading(path, text, { query, topicIds: t?.parentId ? [t.id] : [], bigId: t && !t.parentId ? t.id : null });
+  };
+
+  if (NEEDS.test(text)) {
+    for (const re of PAIR) {
+      const m = text.match(re);
+      if (!m) continue;
+      const [a, b] = [m[1], m[2]].map((q) => matchTopics(q, ctx.subjectId).found[0]);
+      if (a && b && a !== b) return reading("needs", text, { topicIds: [a, b], query: queryIn(text, ctx.subjectId) });
+    }
+    return ask("needs", queryIn(text, ctx.subjectId));
+  }
+  if (AFTER.test(text)) {
+    const r = ask("after", queryIn(text, ctx.subjectId));
+    // "What opens the big topics?" is about Trellis, not a topic: let the guide answer.
+    return r.topicIds.length || r.bigId ? r : null;
+  }
+  if (COVERAGE.test(text)) {
+    const query = queryIn(text, ctx.subjectId);
+    // "Is there a dark mode?" names something Trellis does, not a topic: the guide has it.
+    if (!query || (helpTopicIn(text) && !matchTopics(query, ctx.subjectId).found.length)) return null;
+    return ask("coverage", query);
+  }
+  return null;
+}
+
 /** What an answer to "what's confusing?" / "what felt easy?" says. Empty if they declined. */
 function experiencesInAnswer(text: string, asked: ExperienceKind): Reading["experiences"] {
   if (declines(text)) return [];
@@ -195,17 +298,31 @@ export function replyFor(r: Reading, ctx: HelperContext): Reply {
     }
     case "explain": {
       // "explain it" means the open topic; "explain hooks" names something, and when that
-      // matches no topic it gets "Which topic?", not the open topic's prompt (QA §3).
+      // matches no topic it is not on this map: say so, and offer a general prompt (QA §3,
+      // owner's decision 3, 29 Nov 2026), never the open topic's prompt.
       const namesOther = r.said !== "" && namedWords(r.said.replace(ASKING, " ")).length > 0;
       const id = r.topicIds[0] ?? (r.bigId || namesOther ? null : contextTopic(ctx));
       if (id) {
+        const t = topicById.get(id)!;
+        // The summary says what the topic covers and is written never to explain it, so
+        // showing it keeps "never teaches" (owner's decision 1, 29 Nov 2026).
         return {
-          text: `I don't explain topics myself: your own AI is better at that. Here's a prompt for ${topicById.get(id)!.name}, built from where you are.`,
+          text: `I don't explain topics myself: your own AI is better at that. On your map, ${t.name} covers: ${t.summary} Here's a prompt for it, built from where you are.`,
           cards: [{ type: "prompt", topicId: id }],
         };
       }
+      const query = !r.bigId && namesOther ? (r.query ?? queryIn(r.said.replace(ASKING, " "), ctx.subjectId)) : null;
+      if (query && !matchTopics(query, ctx.subjectId).found.length) return offMap(query, ctx);
       return { text: "Which topic? Tell me its name and I'll give you a prompt for your own AI." };
     }
+    case "needs":
+    case "after":
+    case "coverage":
+      return aboutTheMap(r, ctx);
+    case "progress":
+      return progressReply(r.said, ctx);
+    case "plan":
+      return planReply(r.said, ctx);
     case "app_help":
       return { text: r.help ? GUIDE[r.help].say : CAPABILITIES };
     case "why_stuck":
@@ -483,6 +600,319 @@ function whyStuck(ctx: HelperContext): Reply {
     text: `You're stuck on ${stuck.name}. It may be ${s.topic.name} underneath: ${stuck.name} needs it, and ${weakBecause(s, ctx.claims)}`,
     cards: [{ type: "prompt", topicId: s.topic.id }],
   };
+}
+
+// ---------------------------------------------------------------- guidance: what X needs, opens, and whether it's there
+//
+// The answers to helper-guidance.md §3 A, B and C. Each one is built from the graph and the
+// student's record, like whatNext() above: names, links, minutes, statuses. None of them
+// says anything about the subject itself, and none proposes a change: a question is never
+// a check-in.
+
+/** "about 40 min", "about 2.5 h": minutes are rough estimates, so always "about" (owner's decision 5). */
+export function aboutMinutes(m: number): string {
+  if (m < 60) return `about ${Math.max(5, Math.round(m / 5) * 5)} min`;
+  const h = Math.round((m / 60) * 2) / 2;
+  return `about ${h} h`;
+}
+
+/** "A, B and C", or "A, B, C and 4 more" past `max`. */
+function names(ids: string[], max = 4): string {
+  const n = ids.map((id) => topicById.get(id)!.name);
+  if (n.length <= 1) return n.join("");
+  if (n.length > max) return `${n.slice(0, max).join(", ")} and ${n.length - max} more`;
+  return `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`;
+}
+
+const minutesOf = (ids: string[]) => ids.reduce((sum, id) => sum + (topicById.get(id)?.minutes ?? 0), 0);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// The longest list a reply's topics card shows: enough for the next few sessions.
+const LIST_MAX = 10;
+
+/** needs / after / coverage: find the topic (or say it isn't there), then answer. */
+function aboutTheMap(r: Reading, ctx: HelperContext): Reply {
+  // "Do I need X for Y?": two topics, compared by their links.
+  if (r.path === "needs" && r.topicIds.length >= 2) return pairAnswer(r.topicIds[0], r.topicIds[1], r.said, ctx);
+
+  let id: string | null = r.topicIds[0] ?? r.bigId;
+  const query = r.query ?? (r.said ? queryIn(r.said, ctx.subjectId) : null);
+  // A model reading with no id but the student's words: match them ourselves. The model is
+  // told never to give the nearest topic, so an empty list may still be a real name it
+  // missed, or a name that isn't on the map; matchTopics() decides which.
+  if (!id && query) id = matchTopics(query, ctx.subjectId).found[0] ?? null;
+  if (!id && query) return offMap(query, ctx);
+  // "Is it on my map?", "what do I need for it?": the topic open beside the chat.
+  id ??= contextTopic(ctx);
+  if (!id) return { text: "Which topic? Tell me its name as the map shows it." };
+
+  if (r.path === "needs") return needsFor(id, ctx);
+  if (r.path === "after") return unlocksOf(id, ctx);
+  return coverage(id, r.said, ctx);
+}
+
+/** "What do I need for X?": what X stands on that isn't done yet, in route order. */
+function needsFor(id: string, ctx: HelperContext): Reply {
+  const t = topicById.get(id)!;
+  const under = prerequisitesOf(id);
+  const left = under.filter((p) => !isFooting(statusOf(ctx.statuses, p.id)));
+  const done = under.length - left.length;
+  const doneLine = done ? ` You've done ${done} of what it needs.` : "";
+
+  if (!left.length) {
+    if (!t.parentId) return { text: `Everything ${t.name} needs is done or known.`, cards: [{ type: "topics", topicIds: kids(id).map((k) => k.id) }] };
+    const already = isFooting(statusOf(ctx.statuses, id));
+    return {
+      text: already
+        ? `${t.name} is already done, and so is everything it needs.`
+        : under.length
+          ? `You're ready for ${t.name}: everything it needs is done.`
+          : `You're ready for ${t.name}: it doesn't need anything first.`,
+      cards: [{ type: "prompt", topicId: id }],
+    };
+  }
+
+  const ids = left.map((p) => p.id);
+  // The one to start with: the first that is ready now. The route order puts prerequisites
+  // first, so there always is one unless something below is stuck.
+  const start = left.find((p) => isReady(ctx.statuses, p.id)) ?? left[0];
+  const verb = t.parentId ? `To get to ${t.name}` : `To get through ${t.name}`;
+  return {
+    text: `${verb} you still need ${plural(left.length, "topic")} (${aboutMinutes(minutesOf(ids))}): ${names(ids)}.${doneLine} Start with ${start.name}.`,
+    cards: [
+      { type: "topics", topicIds: ids.slice(0, LIST_MAX) },
+      { type: "prompt", topicId: start.id },
+    ],
+  };
+}
+
+/** "Do I need X for Y?" / "X or Y first?": the links between two topics decide. */
+function pairAnswer(a: string, b: string, said: string, ctx: HelperContext): Reply {
+  const [ta, tb] = [topicById.get(a)!, topicById.get(b)!];
+  const under = (x: string) => new Set(prerequisitesOf(x).map((t) => t.id));
+  const yesNo = /\b(do i need|is .+ needed)\b/i.test(said);
+  const first = under(b).has(a) ? [ta, tb] : under(a).has(b) ? [tb, ta] : null;
+  if (first) {
+    const [before, after] = first;
+    const direct = needsOf(after.id).includes(before.id);
+    const how = direct ? "" : ", further down";
+    const text = yesNo
+      ? before.id === a
+        ? `Yes: ${after.name} needs ${before.name}${how}, so do it first.`
+        : `No, it's the other way round: ${after.name} needs ${before.name}${how}.`
+      : `${before.name} first: ${after.name} needs it${how}.`;
+    return { text, cards: [{ type: "topics", topicIds: [before.id, after.id] }] };
+  }
+  const helps = helpsOf(b).includes(a) ? [ta, tb] : helpsOf(a).includes(b) ? [tb, ta] : null;
+  const order = sortByRoute([ta, tb]);
+  const route = ctx.goal ? ` Your route puts ${order[0].name} first.` : "";
+  const text = helps
+    ? `${yesNo ? "No, but " : "Either works: "}${helps[0].name} helps with ${helps[1].name}, so it's worth doing first.`
+    : `${yesNo ? "No: " : "Either works: "}neither needs the other.${route}`;
+  return { text, cards: [{ type: "topics", topicIds: order.map((t) => t.id) }] };
+}
+
+/** "What comes after X?": what stands directly on it. */
+function unlocksOf(id: string, ctx: HelperContext): Reply {
+  const t = topicById.get(id)!;
+  const on = sortByRoute(neededBy(id).map((x) => topicById.get(x)!).filter((x) => x.subjectId === ctx.subjectId && !!x.parentId === !!t.parentId));
+  if (!on.length) return { text: `Nothing on your map needs ${t.name}: it's an end point.`, cards: [{ type: "topics", topicIds: [id] }] };
+  const ids = on.map((x) => x.id);
+  return { text: `After ${t.name}: ${names(ids, 6)}. ${on.length === 1 ? "It needs" : "They need"} ${t.name}.`, cards: [{ type: "topics", topicIds: ids.slice(0, LIST_MAX) }] };
+}
+
+const DIFFICULTY_WORD = { easy: "Easy", medium: "Medium", hard: "Hard" } as const;
+
+/** "Is X on my map?", "where is X?", "how hard is X?": yes, where, how hard, how long, and the goal. */
+function coverage(id: string, said: string, ctx: HelperContext): Reply {
+  const t = topicById.get(id)!;
+  // The map shows where a topic fits; the student's own AI is what teaches it. Said only
+  // when they asked whether the map "teaches" it (helper-guidance.md §3 B).
+  const teach = /\bteach/i.test(said) ? " The map shows where it fits; your own AI teaches it." : "";
+  const status = statusOf(ctx.statuses, id);
+  const statusLine = status === "new" ? "" : ` Yours: ${STATUS_LABEL[status]}.`;
+
+  if (!t.parentId) {
+    const inside = sortByRoute(kids(id));
+    const minutes = minutesOf(inside.filter((k) => !k.optional).map((k) => k.id));
+    return {
+      text: `Yes: ${t.name} is on your map: ${plural(inside.length, "topic")}, ${DIFFICULTY_WORD[t.difficulty]}, ${aboutMinutes(minutes)} for the core ones.${statusLine}${goalLine(id, ctx)}${teach}`,
+      cards: [{ type: "topics", topicIds: inside.map((k) => k.id) }],
+    };
+  }
+  return {
+    text: `Yes: ${t.name} is on your map, in ${topicById.get(t.parentId)!.name}. ${DIFFICULTY_WORD[t.difficulty]}, ${aboutMinutes(t.minutes)}.${statusLine}${goalLine(id, ctx)}${teach}`,
+    cards: [{ type: "topics", topicIds: [id] }],
+  };
+}
+
+/** Whether the goal needs a topic, and which other goals do when this one doesn't. */
+function goalLine(id: string, ctx: HelperContext): string {
+  if (!ctx.goal) return "";
+  const required = requiredFor(ctx.goal);
+  const imp = importanceOf(id, ctx.goal, required);
+  if (required.has(id)) return ` ${imp.reason}`;
+  const others = goalsOf(ctx.subjectId).filter((g) => g.id !== ctx.goal!.id && requiredFor(g).has(id));
+  return ` ${imp.reason}${others.length ? ` It's part of ${others.map((g) => g.name).join(" and ")}.` : ""}`;
+}
+
+/**
+ * Something this map doesn't have. Says so plainly, and never marks progress on a nearby
+ * topic (QA H3). In order: another subject's map has it ("that's in Redis"); else the
+ * closest topics, if any share a word; a general prompt, labelled as not built from the
+ * map; and "Ask for it to be added" (the offmap card).
+ */
+function offMap(words: string, ctx: HelperContext): Reply {
+  const subject = subjectById.get(ctx.subjectId)!;
+  // The student's own spelling, but a sentence starts with a capital: "kubernetes isn't…".
+  const query = words.charAt(0).toUpperCase() + words.slice(1);
+  for (const other of subjects) {
+    if (other.id === ctx.subjectId) continue;
+    const there = matchTopics(query, other.id).found[0];
+    if (there) {
+      return {
+        text: `${query} isn't on your ${subject.name} map, but it's on the ${other.name} map: ${topicById.get(there)!.name}. Switch to ${other.name} to track it.`,
+      };
+    }
+  }
+  const closest = matchTopics(query, ctx.subjectId).closest;
+  const near = closest.length ? ` The closest on your map: ${names(closest)}.` : "";
+  return {
+    text: `${query} isn't on your ${subject.name} map, so I can't track it here.${near} Here's a general prompt for your own AI (it isn't built from your map), and you can ask for it to be added.`,
+    cards: [...(closest.length ? [{ type: "topics" as const, topicIds: closest }] : []), { type: "offmap", query }],
+  };
+}
+
+// ---------------------------------------------------------------- guidance: where am I, what should I do
+//
+// helper-guidance.md §3 D and E. Which question it is comes from the words (`said`), for
+// both readers: the model says "progress" or "plan", and these few shapes pick the answer.
+// Counts and minutes only, never a judgement of the student: "weakest area" is a count.
+
+const WEEK_MS = 7 * 86_400_000;
+const isStuckish = (s: Status) => s === "stuck";
+const isShakyish = (s: Status) => s === "shaky" || s === "learning";
+
+function progressReply(said: string, ctx: HelperContext): Reply {
+  const goal = ctx.goal;
+  if (!goal) return { text: "Pick a goal for this subject first, and I can tell you how far along you are." };
+  const { route } = summarise(goal, ctx.statuses);
+  const s = (id: string) => statusOf(ctx.statuses, id);
+
+  // "What have I done this week?": check-ins in the last 7 days, newest first, each topic once.
+  if (/\b(week|today|recently|lately)\b/i.test(said)) {
+    const since = Date.now() - WEEK_MS;
+    const ids = [
+      ...new Set(
+        [...ctx.checkIns]
+          .filter((c) => topicById.get(c.topicId)?.subjectId === ctx.subjectId && Date.parse(c.at) >= since)
+          .sort((a, b) => b.at.localeCompare(a.at))
+          .map((c) => c.topicId),
+      ),
+    ];
+    if (!ids.length) return { text: "Nothing in the last 7 days. Tell me what you studied and I'll add it." };
+    return { text: `In the last 7 days you checked in on ${plural(ids.length, "topic")}: ${names(ids, 6)}.`, cards: [{ type: "topics", topicIds: ids.slice(0, LIST_MAX) }] };
+  }
+
+  // "What am I stuck on?", "what's shaky?", "my weakest area?": the topics, in route order.
+  if (/\b(stuck|shaky|weak|weakest|struggling)\b/i.test(said)) {
+    const subs = sortByRoute([...ctx.statuses.keys()].map((id) => topicById.get(id)!).filter((t) => t.parentId && t.subjectId === ctx.subjectId));
+    const stuck = subs.filter((t) => isStuckish(s(t.id))).map((t) => t.id);
+    const shaky = subs.filter((t) => isShakyish(s(t.id))).map((t) => t.id);
+    if (!stuck.length && !shaky.length) return { text: "Nothing is marked stuck, shaky or partway. Tell me if something is." };
+    const parts = [stuck.length ? `Stuck: ${names(stuck, 6)}.` : "", shaky.length ? `Shaky or partway: ${names(shaky, 6)}.` : ""].filter(Boolean);
+    // The area with the most of them: a count, said as one.
+    let weakest = "";
+    if (/\bweak/i.test(said)) {
+      const count = new Map<string, number>();
+      for (const id of [...stuck, ...shaky]) count.set(bigOf(id), (count.get(bigOf(id)) ?? 0) + 1);
+      const [big, n] = [...count].sort((a, b) => b[1] - a[1])[0];
+      weakest = ` The area with the most is ${topicById.get(big)!.name} (${n}). That's a count, not a verdict.`;
+    }
+    return { text: `${parts.join(" ")}${weakest}`, cards: [{ type: "topics", topicIds: [...stuck, ...shaky].slice(0, LIST_MAX) }] };
+  }
+
+  // The goal as a whole: done, stuck, and the minutes left.
+  const left = route.filter((t) => !isFooting(s(t.id)));
+  const done = route.length - left.length;
+  const stuck = route.filter((t) => s(t.id) === "stuck").length;
+  if (!left.length) return { text: `Everything “${goal.name}” needs is done or known: all ${route.length} topics.` };
+  const next = nextTopic(goal, ctx.statuses);
+  return {
+    text: `On “${goal.name}”: ${done} of ${route.length} topics done${stuck ? `, ${stuck} stuck` : ""}, ${aboutMinutes(minutesOf(left.map((t) => t.id)))} left. The minutes are rough estimates.${next ? ` Next up: ${next.name}.` : ""}`,
+    cards: next ? [{ type: "prompt", topicId: next.id }] : [],
+  };
+}
+
+function planReply(said: string, ctx: HelperContext): Reply {
+  const goal = ctx.goal;
+  if (!goal) return { text: "Pick a goal for this subject first: what to do depends on it." };
+
+  // "Which goal is right for me?": each goal's size, and how much of it the student has.
+  if (/\bgoals?\b/i.test(said) && !/\bmy goal\b/i.test(said)) {
+    const lines = goalsOf(ctx.subjectId).map((g) => {
+      const { route, done } = summarise(g, ctx.statuses);
+      const mins = minutesOf(route.filter((t) => !isFooting(statusOf(ctx.statuses, t.id))).map((t) => t.id));
+      return `${g.name}${g.id === goal.id ? " (yours)" : ""}: ${g.blurb} ${route.length} topics, ${aboutMinutes(mins)} left${done ? `; you have ${done}` : ""}.`;
+    });
+    return { text: `${lines.join(" ")} Change it with the goal menu at the top of the map.` };
+  }
+
+  // "What can I skip?": the whole goal at once (the skip path answers one topic).
+  if (/\bskip/i.test(said)) {
+    if (goal.all) return { text: `“${goal.name}” needs every topic, so nothing is skippable. A smaller goal skips more: see the goal menu.` };
+    const { skippable } = summarise(goal, ctx.statuses);
+    const wholeAreas = [...new Set(skippable.map((t) => t.parentId!))].filter((big) => kids(big).every((k) => skippable.includes(k)));
+    const inside = skippable.filter((t) => !wholeAreas.includes(t.parentId!));
+    const areas = wholeAreas.length ? `all of ${wholeAreas.map((id) => topicById.get(id)!.name).join(", ")}` : "";
+    const extra = inside.length ? `${areas ? ", plus " : ""}${plural(inside.length, "optional topic")} inside areas you need, such as ${names(inside.slice(0, 3).map((t) => t.id), 3)}` : "";
+    return { text: `You can skip ${skippable.length} topics for “${goal.name}” (${aboutMinutes(minutesOf(skippable.map((t) => t.id)))}): ${areas}${extra}. They're faded on the map.` };
+  }
+
+  const next = nextTopic(goal, ctx.statuses);
+  if (!next) return { text: "Everything this goal needs is done or under way. Nice." };
+
+  // "I'm overwhelmed": no pep talk, the smallest next step.
+  if (/\boverwhelm|too much|where do i even|don'?t know where to/i.test(said)) {
+    return { text: `Just one thing for now: ${next.name}, ${aboutMinutes(next.minutes)}. Here's its prompt.`, cards: [{ type: "prompt", topicId: next.id }] };
+  }
+
+  // "I have 2 hours": the next topics in route order, as each one done makes the next
+  // ready, up to about that long. Worked out on a copy of the statuses, so nothing changes.
+  const budget = minutesIn(said);
+  if (budget === null) return whatNext(ctx);
+  const plan = planFor(budget, goal, ctx.statuses);
+  const total = minutesOf(plan.map((t) => t.id));
+  const steps = plan.map((t, i) => `${i === 0 ? "" : "then "}${t.name} (${aboutMinutes(t.minutes).replace("about ", "")})`);
+  return {
+    text: `For ${aboutMinutes(budget).replace("about ", "")}: ${steps.join(", ")}. That's ${aboutMinutes(total)}.`,
+    cards: [
+      { type: "topics", topicIds: plan.map((t) => t.id) },
+      { type: "prompt", topicId: plan[0].id },
+    ],
+  };
+}
+
+/**
+ * The topics that fit in `budget` minutes: nextTopic() again and again, as if each one were
+ * done. Always at least one, even if it is longer than the budget: a plan with nothing in it
+ * isn't an answer. After that it never goes over: "for 2 h … that's about 2.5 h" read as
+ * not listening, and a plan that ends early is the safer error.
+ */
+export function planFor(budget: number, goal: Goal, statuses: Map<string, Status>) {
+  const s = new Map(statuses);
+  const out: NonNullable<ReturnType<typeof nextTopic>>[] = [];
+  let total = 0;
+  for (;;) {
+    const next = nextTopic(goal, s);
+    if (!next || (out.length && total + next.minutes > budget)) break;
+    out.push(next);
+    total += next.minutes;
+    s.set(next.id, "done");
+    // A big topic is done when its core subtopics are: other topics may wait on it (isReady).
+    const big = topicById.get(next.parentId!)!;
+    if (isBig(big) && kids(big.id).every((k) => k.optional || isFooting(s.get(k.id) ?? "new"))) s.set(big.id, "done");
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- how Trellis works

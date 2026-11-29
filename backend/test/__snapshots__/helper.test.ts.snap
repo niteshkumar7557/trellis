@@ -358,7 +358,7 @@ exports[`respond(): the rule-based helper > explain 1`] = `
       "type": "prompt",
     },
   ],
-  "text": "I don't explain topics myself: your own AI is better at that. Here's a prompt for Objects and arrays in state, built from where you are.",
+  "text": "I don't explain topics myself: your own AI is better at that. On your map, Objects and arrays in state covers: Replacing objects and arrays in state with new copies instead of changing them in place. Here's a prompt for it, built from where you are.",
 }
 `;
 
@@ -370,7 +370,7 @@ exports[`respond(): the rule-based helper > explain it 1`] = `
       "type": "prompt",
     },
   ],
-  "text": "I don't explain topics myself: your own AI is better at that. Here's a prompt for Objects and arrays in state, built from where you are.",
+  "text": "I don't explain topics myself: your own AI is better at that. On your map, Objects and arrays in state covers: Replacing objects and arrays in state with new copies instead of changing them in place. Here's a prompt for it, built from where you are.",
 }
 `;
 
@@ -382,7 +382,7 @@ exports[`respond(): the rule-based helper > explain props 1`] = `
       "type": "prompt",
     },
   ],
-  "text": "I don't explain topics myself: your own AI is better at that. Here's a prompt for Props, built from where you are.",
+  "text": "I don't explain topics myself: your own AI is better at that. On your map, Props covers: Passing data and callbacks from a parent component down to a child. Here's a prompt for it, built from where you are.",
 }
 `;
 
@@ -714,7 +714,7 @@ exports[`respond(): the rule-based helper > what is a FlatList? 1`] = `
       "type": "prompt",
     },
   ],
-  "text": "I don't explain topics myself: your own AI is better at that. Here's a prompt for FlatList, built from where you are.",
+  "text": "I don't explain topics myself: your own AI is better at that. On your map, FlatList covers: The list that renders only what is on screen, fed by data, renderItem and keyExtractor. Here's a prompt for it, built from where you are.",
 }
 `;
 

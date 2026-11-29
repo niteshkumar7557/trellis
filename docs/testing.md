@@ -92,7 +92,7 @@ routes behind `requireAuth`.
 
 | Technique | Files |
 |---|---|
-| A. Pure functions | `limits`, `suspects`, `prompt`, `suggestions`, `coming-back`, `difficulty`, `big-links`, `map-layout`, `paths`, `graph-repo`, `tokens` (first half) |
+| A. Pure functions | `limits`, `suspects`, `prompt`, `suggestions`, `helper-qa`, `helper-qa-mediums`, `helper-guidance` (the questions about the map, with an evaluation set of phrasings and the path the rules must read), `coming-back`, `difficulty`, `big-links`, `map-layout`, `paths`, `graph-repo`, `tokens` (first half) |
 | B. A route with its repos faked | `auth.routes`, `google.routes`, `me.routes`, `helper.routes`, `check-ins.routes`, `experiences.routes`, `prompt-takes.routes`, `record.routes`, `instructions.routes`, `usage.routes` |
 | C. A tiny app built for the test | `errors`, `health`, `rate-limit`, `trust-proxy`, `tokens` (the `requireAuth` half) |
 | A route on the real data, nothing faked | `subjects.routes`, `topics.routes` (the content is in memory, so there is nothing to fake) |

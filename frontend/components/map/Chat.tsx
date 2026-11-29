@@ -6,12 +6,13 @@ import { Icon } from "@/components/ui/Icon";
 import { Mark } from "@/components/brand/Mark";
 import { StatusMark } from "@/components/ui/Status";
 import ui from "@/components/ui/ui.module.css";
-import { topicById } from "@shared/data";
+import { subjectById, topicById } from "@shared/data";
 import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
-import { awaitingReport, shortDate, statusOf } from "@shared/graph";
+import { awaitingReport, shortDate, STATUS_LABEL, statusOf } from "@shared/graph";
+import { aboutMinutes } from "@shared/helper";
 import { tidy } from "@shared/parse";
 import { instructions } from "@shared/data/instructions";
-import { buildPrompt, chatGptUrl, claudeUrl } from "@shared/prompt";
+import { buildPrompt, chatGptUrl, claudeUrl, generalPrompt } from "@shared/prompt";
 import { useStore } from "@/lib/store";
 import { backAt, basicReason } from "@/lib/usage";
 import { MESSAGE_MAX, type Card, type ChatMessage, type ExperienceKind, type Outcome, type Proposal } from "@shared/types";
@@ -203,6 +204,8 @@ function Cards({ cards, message, helper, onOpen, latest }: { cards?: Card[]; mes
       {cards.map((c, i) => {
         if (c.type === "confirm" && message) return <ConfirmCard key={i} card={c} onSave={(p) => helper.save(message.id, i, p)} onCancel={() => helper.cancel(message.id, i)} onUndo={() => helper.undo(message.id, i)} />;
         if (c.type === "prompt") return <PromptCard key={i} topicId={c.topicId} onOpen={onOpen} />;
+        if (c.type === "topics") return <TopicsCard key={i} topicIds={c.topicIds} onOpen={onOpen} />;
+        if (c.type === "offmap") return <OffMapCard key={i} query={c.query} />;
         if (c.type === "choose")
           return (
             <div key={i} className={styles.choices}>
@@ -379,6 +382,102 @@ function ConfirmCard({
         {card.state === "cancelled" && <span className={styles.status}>Not saved</span>}
         {card.state === "undone" && <span className={styles.status}>Undone. Nothing from this was kept.</span>}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The topics a reply is about ("what do I need for X?", "is X on my map?"): one row each,
+ * with its status and minutes. A tap opens the topic on the map, where its path lights up.
+ * Live in old messages too: opening a topic changes nothing, so it can't restart a flow
+ * the way an old choice button could.
+ */
+function TopicsCard({ topicIds, onOpen }: { topicIds: string[]; onOpen: (id: string) => void }) {
+  const { statuses } = useStore();
+  const list = topicIds.map((id) => topicById.get(id)).filter((t) => t !== undefined);
+  if (!list.length) return null;
+  return (
+    <ul className={styles.topicList}>
+      {list.map((t) => {
+        const s = statusOf(statuses, t.id);
+        return (
+          <li key={t.id}>
+            <button type="button" onClick={() => onOpen(t.id)} aria-label={`Open ${t.name} on the map`}>
+              <StatusMark status={s} />
+              <span className={styles.topicName}>{t.name}</span>
+              <span className={styles.topicMeta}>
+                {STATUS_LABEL[s]} · {aboutMinutes(t.minutes).replace("about ", "")}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Something the map doesn't cover: a general prompt, labelled as not built from the map,
+ * and "Ask for it to be added", saved as a subject request (the same table "Learning
+ * something else?" on /start uses; design.md §7 says why no new table).
+ *
+ * Where this falls short: "Asked" is remembered only until the page reloads, so the button
+ * comes back and a second tap saves a second request. Harmless (the owner reads them by
+ * hand), and it saves a column on chat messages and a route to update one.
+ */
+function OffMapCard({ query }: { query: string }) {
+  const { subjectId, act } = useStore();
+  const [unfolded, setUnfolded] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const text = generalPrompt(subjectId, query, instructions);
+  const subject = subjectById.get(subjectId)!;
+
+  return (
+    <div className={styles.promptCard} data-open={unfolded || undefined}>
+      <div className={styles.promptRow}>
+        <button type="button" className={styles.promptToggle} aria-expanded={unfolded} onClick={() => setUnfolded((u) => !u)}>
+          <Icon name="chevron" size={14} className={styles.promptChevron} />
+          <span title={query}>General prompt</span>
+          <span className={styles.offMapTag}>Not on your map</span>
+        </button>
+        {!unfolded && (
+          <span className={styles.promptActions}>
+            <button
+              type="button"
+              className={ui.iconBtn}
+              aria-label={copied ? "Copied" : `Copy the general prompt for ${query}`}
+              onClick={() => {
+                navigator.clipboard?.writeText(text).catch(() => {});
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
+              }}
+            >
+              <Icon name={copied ? "check" : "copy"} size={15} />
+            </button>
+            <a className={styles.promptLink} href={chatGptUrl(text)} target="_blank" rel="noreferrer">
+              ChatGPT
+            </a>
+            <a className={styles.promptLink} href={claudeUrl(text)} target="_blank" rel="noreferrer">
+              Claude
+            </a>
+          </span>
+        )}
+      </div>
+      {unfolded && <pre className={styles.generalPrompt}>{text}</pre>}
+      <button
+        type="button"
+        className={styles.promptOpen}
+        disabled={asked}
+        onClick={() => {
+          // 120: the subject_requests column. The subject goes first so the owner can tell
+          // a missing topic from a missing subject.
+          void act.requestSubject(`${subject.name} topic: ${query}`.slice(0, 120));
+          setAsked(true);
+        }}
+      >
+        {asked ? "Asked. Thanks." : "Ask for it to be added"}
+      </button>
     </div>
   );
 }

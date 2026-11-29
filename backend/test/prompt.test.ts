@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import { topicById } from "@shared/data";
-import { buildPrompt, experiencesFor } from "@shared/prompt";
+import { buildPrompt, experiencesFor, generalPrompt } from "@shared/prompt";
+import { instructions } from "@shared/data/instructions";
 import type { Experience, Status } from "@shared/types";
 
 const flatList = topicById.get("rn-flatlist")!;
@@ -85,5 +86,21 @@ describe("buildPrompt: the QA's prompt findings", () => {
     const tx = topicById.get("mg-transactions")!;
     const text = buildPrompt(tx, new Map(), [], [], []).text;
     expect(text).toMatch(/Watch for the usual traps: leaving out the session on one operation, so it runs outside the transaction; running transactions on a standalone server\./);
+  });
+});
+
+describe("generalPrompt: something the map doesn't cover", () => {
+  const text = generalPrompt("mongodb", "Atlas Device Sync", instructions);
+
+  it("names the thing, the subject and its versions, and says it isn't from the map", () => {
+    expect(text).toMatch(/^I'm learning MongoDB and I want to learn about Atlas Device Sync\./);
+    expect(text).toMatch(/I'm using /);
+    expect(text).toMatch(/isn't on my study map/);
+  });
+
+  it("carries the base instructions only: no status lines, no topic traps", () => {
+    const base = instructions.filter((i) => i.scope === "base");
+    for (const b of base) expect(text).toContain(b.text.replaceAll("{topic}", "Atlas Device Sync"));
+    expect(text).not.toMatch(/usual traps/);
   });
 });

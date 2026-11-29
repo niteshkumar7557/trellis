@@ -77,6 +77,7 @@ describe("readByModel", () => {
       outcome: "stuck",
       experiences: [{ kind: "hard", text: "keyExtractor makes no sense", line: "keyExtractor confused me." }],
       help: null,
+      query: null,
       said: "stuck on flatlist, keyExtractor makes no sense",
     });
     expect(settleAiCall).toHaveBeenCalledWith("1", expect.objectContaining({ ok: true, error: null }));
@@ -168,6 +169,25 @@ describe("checkReading", () => {
   it("keeps a known guide key and drops an invented one", () => {
     expect(checkReading({ ...ok, path: "app_help", outcome: null, help: "theme" }, "x", "react-native")!.help).toBe("theme");
     expect(checkReading({ ...ok, path: "app_help", outcome: null, help: "billing" }, "x", "react-native")!.help).toBeNull();
+  });
+
+  it("keeps the student's words for a question about the map, cut short; a missing query is null", () => {
+    // The guidance paths (helper-guidance.md): an off-map thing has no id, only words.
+    const r = checkReading({ ...ok, path: "coverage", outcome: null, query: "  Atlas Device Sync " }, "x", "mongodb");
+    expect(r).toMatchObject({ path: "coverage", query: "Atlas Device Sync", topicIds: [] });
+    expect(checkReading({ ...ok, path: "plan", outcome: null, query: "q".repeat(300) }, "x", "mongodb")!.query).toHaveLength(80);
+    // An older reply shape with no query at all still reads.
+    expect(checkReading(ok, "x", "mongodb")!.query).toBeNull();
+  });
+
+  it("accepts every new path, and the schema lists them", () => {
+    for (const path of ["needs", "after", "coverage", "progress", "plan"]) {
+      expect(checkReading({ ...ok, path, outcome: null, query: null }, "x", "mongodb")!.path).toBe(path);
+      expect(READING_SCHEMA.properties.path.enum).toContain(path);
+    }
+    expect(READING_SCHEMA.required).toContain("query");
+    // Bedrock's limit on the schema (reader.ts): at most 12 properties.
+    expect(Object.keys(READING_SCHEMA.properties).length).toBeLessThanOrEqual(12);
   });
 
   it("forgives slips in the side fields, as GLM 5 really sent them", () => {

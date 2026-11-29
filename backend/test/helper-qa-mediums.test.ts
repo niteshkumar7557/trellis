@@ -22,7 +22,7 @@ function ctx(subjectId: SubjectId, over: Partial<HelperContext> = {}): HelperCon
     ...over,
   };
 }
-const model = (over: Partial<Reading>): Reading => ({ path: "other", topicIds: [], bigId: null, outcome: null, experiences: [], help: null, said: "", ...over });
+const model = (over: Partial<Reading>): Reading => ({ path: "other", topicIds: [], bigId: null, outcome: null, experiences: [], help: null, query: null, said: "", ...over });
 
 describe("keywords match plurals", () => {
   it("'hash slots' matches the keyword 'hash slot', 'indexes' matches 'index'", () => {

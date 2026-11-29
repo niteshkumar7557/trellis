@@ -117,7 +117,7 @@ describe("respond(): the rule-based helper", () => {
 // The seam the model reader (M5) plugs into. A model can return readings the rules never
 // produce; replyFor() must still answer sensibly.
 describe("readByRules() and replyFor()", () => {
-  const blank: Reading = { path: "other", topicIds: [], bigId: null, outcome: null, experiences: [], help: null, said: "" };
+  const blank: Reading = { path: "other", topicIds: [], bigId: null, outcome: null, experiences: [], help: null, query: null, said: "" };
 
   it("reads a report with its reason as an experience", () => {
     expect(readByRules("I finished State, the hooks part was tricky", ctx())).toMatchObject({

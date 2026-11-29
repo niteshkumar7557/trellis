@@ -179,6 +179,19 @@ export type Card =
   | { type: "prompt"; topicId: string }
   /** The helper couldn't tell which topic: one tap picks. */
   | { type: "choose"; outcome: Outcome; options: { label: string; topicIds: string[]; outcome?: Outcome }[] }
+  /**
+   * A short list of topics the reply is about ("what do I need for X?", "is X on my map?"),
+   * each with its status and minutes. Tapping one opens it on the map, whose path highlight
+   * then shows the way. Shown, never saved as progress. An older app that doesn't know this
+   * card shows nothing for it, so the reply's text always names the topics too.
+   */
+  | { type: "topics"; topicIds: string[] }
+  /**
+   * Something the map doesn't cover ("Atlas Device Sync"): a general prompt for the
+   * student's own AI, labelled "not on your map", and "Ask for it to be added", which saves
+   * the words as a subject request (design.md §7, owner's decisions 3 and 4, 29 Nov 2026).
+   */
+  | { type: "offmap"; query: string }
   /** Things the student might say next. */
   | { type: "suggest"; options: string[] };
 

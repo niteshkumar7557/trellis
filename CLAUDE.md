@@ -49,6 +49,17 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
 
 ## Where things stand (21 Nov 2026)
 
+- **Helper guidance (29 Nov 2026): merged into `main` with a merge commit, pushed and
+  released.** Branch `feature/helper-guidance` built `team-tasks/helper-guidance.md` scope
+  A to E: the helper answers what a topic needs, what it unlocks, whether the map has it
+  (honestly "not on your map" otherwise, with a general prompt and "Ask for it to be added"
+  as a subject request), how much is left, and a plan for some time. Five new `Reading`
+  paths and a `query` field; still one GLM 5 call per typed message, which only classifies;
+  every reply comes from `replyFor()`. New `topics` and `offmap` cards on the web and in
+  the Android app (no new APK built yet). Owner's decisions: summary for "what is X" yes,
+  mistakes in the chat no, minutes always "about". **Not measured:** GLM 5's accuracy on
+  the new paths (the plan's ~$0.25 Bedrock run). Counts: backend `npm test` 461,
+  `npm run test:integration` 105; mobile `npm test` 72. Next: the Redis redesign.
 - **QA follow-up (29 Nov 2026): merged into `main` with merge commits, pushed and
   released.** Three branches:
   - `fix/limits-and-next`: auth limits are 30 per 15 minutes per IP (was 10); Next.js 16.4.6.

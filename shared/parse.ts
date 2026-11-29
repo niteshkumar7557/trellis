@@ -6,7 +6,7 @@
 // sent something unusable, or a spending limit is reached; docs/backend-design.md §5).
 // Either way the student confirms everything before it is saved.
 
-import { bigTopicsOf, subtopicsOf, topicById } from "./data";
+import { bigTopicsOf, subjectById, subtopicsOf, topicById, topicsOf } from "./data";
 import type { Outcome, SubjectId } from "./types";
 
 const STUCK = /(stuck|didn'?t get|don'?t get|do not get|no idea|lost me|confus|makes? no sense|got nowhere|can'?t (get|figure|understand)|cannot|gave up|hard to follow|difficult|difficulty|struggl|hard time|not working|doesn'?t work|isn'?t working|broken)/i;
@@ -159,4 +159,147 @@ export function namedWords(text: string): string[] {
     .split(/[^a-z0-9'+#.-]+/)
     .map((w) => w.replace(/^[.'-]+|[.'-]+$/g, ""))
     .filter((w) => w && !LITTLE.has(w));
+}
+
+// ---------------------------------------------------------------- questions about the map
+//
+// "Does my map cover GridFS?", "what do I need before transactions?": the student names a
+// thing, and the helper has to say which topic it is, or that no topic is (helper-guidance.md
+// §4). Two steps, kept apart so the model reader can do the first one itself:
+//
+//   queryIn(text)        the words that name the thing: "GridFS", "Atlas Device Sync"
+//   matchTopics(query)   the topics those words name, or the closest ones, or none
+//
+// Why not findTopic(): it scores single words and always returns its best guess, which is
+// right for "finished flatlist" but wrong for a question. "Is Atlas Device Sync on my map?"
+// matched Atlas, Community, Enterprise on the word "atlas" alone (helper-guidance.md §1),
+// and the honest answer is "not on your map, the closest is…". So here a topic counts as
+// FOUND only when it accounts for every word the student used, and as CLOSEST when it
+// accounts for some.
+
+// The words of asking about the map, taken out before looking for what is named. Kept
+// apart from LITTLE (the words of reporting) because "cover", "need" and "after" mean
+// something in a question and nothing in a topic's name.
+const ASKING_WORDS = new Set(
+  (
+    "topics lessons subjects which what wat wht whats what's where wheres where's when how why who does did can could should would will shall " +
+    "you your there their tell show shows map maps route roadmap goal goals trellis app " +
+    "cover covers covered covering include includes included including have has teach teaches taught contain contains " +
+    "mention mentions part parts any anything something need needs needed required require requires must " +
+    "before b4 after ready far from unlock unlocks open opens comes come first next learn learning study studying " +
+    "practice practise practicing practising know want wanna if get reach done finish finishing able start starting " +
+    "hard difficult long take takes big many much time inside not isn't isnt aren't arent there's theres " +
+    "prerequisite prerequisites prereq prereqs anywhere or than"
+  ).split(" "),
+);
+
+/** The words of a phrase that can name a topic: no asking words, no little words. */
+function contentWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9'+#$.-]+/)
+    .map((w) => w.replace(/^[.'-]+|[.'-]+$/g, ""))
+    .filter((w) => w && !LITTLE.has(w) && !ASKING_WORDS.has(w));
+}
+
+/**
+ * The student's words for what they asked about, in their own spelling: "is Atlas Device
+ * Sync on my map?" → "Atlas Device Sync". The subject's own name is dropped when other
+ * words are left ("MongoDB Charts" → "Charts"), since every topic of the map is "MongoDB
+ * something". null when nothing is named ("what's next?").
+ */
+export function queryIn(text: string, subjectId?: SubjectId): string | null {
+  const own = new Set(subjectId ? contentWords(subjectById.get(subjectId)!.name) : []);
+  const words = text
+    .replace(/[?!]+/g, " ")
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^a-z0-9$]+|[^a-z0-9]+$/gi, ""))
+    .filter((w) => w && contentWords(w).length > 0);
+  const named = words.filter((w) => !own.has(w.toLowerCase()));
+  const out = (named.length ? named : words).join(" ");
+  return out || null;
+}
+
+/** Levenshtein distance, stopped early: we only ask "is it at most 1?". */
+function withinOne(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+/**
+ * Does the student's word mean this word of a topic? The same word, a plural of it, or
+ * (for words of 5 letters or more) one letter off: "gridfss", "concurency". Short words
+ * get no typo room, or "sync" would match "sink" and "set" would match "get".
+ */
+function sameWord(said: string, topicWord: string): boolean {
+  if (mentions(said, topicWord) || mentions(topicWord, said)) return true;
+  return said.length >= 5 && topicWord.length >= 5 && withinOne(said, topicWord);
+}
+
+export interface Match {
+  /** Topics (subtopics or big topics) that account for every word named, best first. */
+  found: string[];
+  /** When nothing is found: topics that account for some of the words, best first. */
+  closest: string[];
+}
+
+/** The topics of one subject that a query names. See "questions about the map" above. */
+export function matchTopics(query: string, subjectId: SubjectId): Match {
+  const words = [...new Set(contentWords(query))];
+  if (!words.length) return { found: [], closest: [] };
+  const scored: { id: string; covered: number; score: number }[] = [];
+  for (const t of topicsOf(subjectId)) {
+    const covered = new Set<string>();
+    let score = 0;
+    // A whole name or keyword said outright: the strongest sign, longer is better.
+    for (const phrase of [t.name, ...t.keywords]) {
+      if (!mentions(query, phrase)) continue;
+      score = Math.max(score, phrase.length + (phrase === t.name ? 5 : 0));
+      for (const w of words) if (contentWords(phrase).some((p) => sameWord(w, p))) covered.add(w);
+    }
+    // Then word by word, for "atlas sync" or a typo.
+    const own = [...contentWords(t.name), ...t.keywords.flatMap(contentWords)];
+    for (const w of words) {
+      if (covered.has(w) || !own.some((p) => sameWord(w, p))) continue;
+      covered.add(w);
+      score += 1;
+    }
+    if (covered.size) scored.push({ id: t.id, covered: covered.size, score });
+  }
+  scored.sort((a, b) => b.covered - a.covered || b.score - a.score);
+  const found = scored.filter((s) => s.covered === words.length).map((s) => s.id);
+  return { found, closest: found.length ? [] : scored.slice(0, 3).map((s) => s.id) };
+}
+
+/**
+ * Minutes in "I have 2 hours", "90 min", "an hour", "1.5 hrs", "half an hour", for the
+ * planning answer. Read by the rules for both readers: a number is easy to pull out
+ * reliably, and leaving it out of the model's schema keeps the schema smaller.
+ */
+export function minutesIn(text: string): number | null {
+  const t = text.toLowerCase();
+  if (/\bhalf an? hour\b/.test(t)) return 30;
+  const m = t.match(/\b(\d+(?:\.\d+)?|an?|one|two|three|four|five)\s*(hours?|hrs?|h|minutes?|mins?)\b/);
+  if (!m) return null;
+  const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+  const n = words[m[1]] ?? Number(m[1]);
+  return Math.round(/^h/.test(m[2]) ? n * 60 : n);
 }

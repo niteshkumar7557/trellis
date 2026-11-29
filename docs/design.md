@@ -269,8 +269,29 @@ and it looks like a study diary that answers back, not like ChatGPT.
 - **Answers questions about your map**: *"what next?"*, *"can I skip Streams?"*, *"why am I
   stuck?"*, *"what does faded mean?"*. The answers come from the map, never from the
   model's own opinion.
+- **Guides, without teaching** (29 Nov 2026, after a teacher asked whether the helper gives
+  guidance; the plan is `team-tasks/helper-guidance.md`). Every answer is about the map and
+  your record, never about the subject:
+
+  | You ask | It answers, from the map |
+  |---|---|
+  | *"Which topics need to be done if I want to practise concurrency?"*, *"am I ready for $lookup?"* | What that topic stands on and isn't done yet, in route order, with the minutes, what you've done already, and a prompt for the first one |
+  | *"Do I need X for Y?"*, *"X or Y first?"* | Yes or no from the links ("Y needs X", "X helps Y", "neither needs the other") |
+  | *"What comes after indexes?"* | The topics that need it |
+  | *"Does my map cover GridFS?"*, *"where is change streams?"*, *"how hard is aggregation?"* | Yes, where, Easy/Medium/Hard, about how long, whether your goal needs it and which goals do. "Teach" gets a gentle "the map shows it; your own AI teaches it" |
+  | Something the map doesn't have: *"is Atlas Device Sync on my map?"* | **Says so plainly**, names the closest topics if any share a word, or the other subject's map that has it ("that's on the Redis map"), and offers a **general prompt** labelled *Not on your map* and **Ask for it to be added**. It never marks progress on a nearby topic |
+  | *"How much is left?"*, *"what have I done this week?"*, *"what am I stuck on?"* | Counts, minutes left, the last 7 days' check-ins, every stuck and shaky topic. "Weakest area" is a count, said as one |
+  | *"I have 2 hours"*, *"what can I skip?"*, *"which goal is right for me?"*, *"I'm overwhelmed"* | The next topics that fit the time (never over it), the whole goal's skippable topics, each goal's size, or just the one next step. No pep talk |
+
+  **Minutes are always "about"** (owner, 29 Nov 2026): they are rough estimates. A list of
+  topics comes as a **topics card**: each row has the status and minutes, and a tap opens
+  the topic on the map, where its path lights up. The reply's text always names the topics
+  too, so an older app that doesn't know the card still answers.
 - **Never explains a topic.** *"Explain FlatList keys"* gets a prompt for your own AI,
-  built for where you are.
+  built for where you are. *"What is X?"* also shows X's one-line summary from the map
+  (owner, 29 Nov 2026): it says what the topic covers and is written never to explain it.
+  The mistakes list ("where people slip") stays in prompts only: listing it in the chat
+  comes too close to teaching (owner, 29 Nov 2026).
 
 **What it saves.** Each answer becomes an **experience** on that topic: what felt easy,
 what felt hard, what made it click. It keeps your exact words (you can see, edit and
@@ -280,7 +301,8 @@ next prompts yours.
 The topic panel keeps *Got it · Partly · Stuck* buttons. They go through the helper too,
 so the question still follows.
 
-There is no general chat in v1.
+There is no general chat in v1. The guidance above is not one: every question is about
+the map or your record, and each kind has a fixed answer built by our code.
 
 ## 8. When you are stuck
 
@@ -417,11 +439,13 @@ in the Sydney region, beside the server.
 | What you do | Who handles it |
 |---|---|
 | Tap a button (Got it, Partly, Stuck, a choice card), or decline the helper's question ("Nothing to add") | Our code. No model is called |
-| Type a message | One GLM 5 call reads it and returns a small typed answer: what kind of message it is, which topic, how it went, and a clean line. Our code then decides the reply |
+| Type a message | One GLM 5 call reads it and returns a small typed answer: what kind of message it is (a report, an answer, or one of the questions about the map in §7), which topic, how it went, a clean line, and for a question the student's own words for the thing asked about. Our code then decides the reply |
 | The model is slow or fails, or an AI limit is reached (yours for the day or the week, or the whole site's for the day) | Our rule-based reader (`shared/helper.ts`, `shared/parse.ts`) reads the message instead: "basic mode". The helper keeps working, just less cleverly, and says so |
 
-**The AI never decides.** Statuses, the next topic, skip or not, and why you are stuck are
-worked out by our code from the map. The model only reads your words.
+**The AI never decides.** Statuses, the next topic, skip or not, why you are stuck, what a
+topic needs and whether the map has it are worked out by our code from the map. The model
+only reads your words: it is a classifier, and it never writes a reply. The guidance in §7
+added kinds of question, not calls: still one call per typed message.
 
 **Prompts never use AI** (§9).
 
@@ -541,6 +565,9 @@ Each row is a choice we made, what else we could have done, and why we did not.
 | Prompts are assembled, not generated | Ask a model to write each prompt | Instant, free, and the same facts always give the same prompt, so we can explain every line |
 | Statuses are derived, never stored | A status column per topic | Editing or deleting an old check-in cannot leave a wrong status behind |
 | Nothing is saved without a confirm card | Save straight from the message | The reader (a model or the rules) can misread. A wrong record quietly makes every later answer wrong |
+| The helper answers questions about the map: what X needs, whether the map has X, how much is left, a plan for 2 hours (29 Nov 2026) | Leave it a check-in box; a general chat; let the model answer | A teacher asked whether it gives guidance, and "which topics do I need for concurrency?" was read as "I'm done". The answers are all in the graph and the record already, so code can give them, with no new AI call and no way to teach. A model answer could invent topics or explain the subject |
+| A topic is "on the map" only when it accounts for every word asked about (`matchTopics`) | Take the best keyword match, as reports do | "Is Atlas Device Sync on my map?" matched Atlas, Community, Enterprise on "atlas". An honest "not on your map, the closest is…" is worth more than a confident wrong yes |
+| "Ask for it to be added" saves a subject request (`MongoDB topic: …`) | A new `topic_requests` table | Same shape (who, words, when), read by hand by the owner; a table would add a migration, a repo and an export entry for one column (the subject), which the text already carries |
 | Ask "how did it go?" on return (v7) | Reminders; hoping students report | The learning happens elsewhere, so nothing brought students back. One tap is cheap for them and keeps the map true. Reminders are still out of v1 |
 | Each prompt asks the AI to end with two lines to paste back (v7) | Nothing | It gives the student ready words for the helper, in the place where they just finished learning |
 | Done topics can be suspects (v7) | Only suspect topics not marked done | The whole idea is "an earlier topic you rushed". A rushed topic is one you marked done. The old rule left out exactly those |
