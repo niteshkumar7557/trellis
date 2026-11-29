@@ -438,7 +438,7 @@ function OffMapCard({ query }: { query: string }) {
       <div className={styles.promptRow}>
         <button type="button" className={styles.promptToggle} aria-expanded={unfolded} onClick={() => setUnfolded((u) => !u)}>
           <Icon name="chevron" size={14} className={styles.promptChevron} />
-          <span>General prompt: {query}</span>
+          <span title={query}>General prompt</span>
           <span className={styles.offMapTag}>Not on your map</span>
         </button>
         {!unfolded && (
@@ -476,7 +476,7 @@ function OffMapCard({ query }: { query: string }) {
           setAsked(true);
         }}
       >
-        {asked ? "Asked. Thanks: it's noted for when the map is updated." : "Ask for it to be added"}
+        {asked ? "Asked. Thanks." : "Ask for it to be added"}
       </button>
     </div>
   );
