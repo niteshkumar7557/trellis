@@ -90,6 +90,27 @@ describe("a conversation", () => {
     expect(res.body.messages[1].cards).toEqual([{ type: "prompt", topicId: expect.any(String) }]);
   });
 
+  it("answers questions about the map with topics and off-map cards, and never proposes", async () => {
+    // helper-guidance.md: the teacher's questions, end to end through the stored thread.
+    await request(app).put("/api/goals/mongodb").set(ada.auth).send({ goalId: "goal-mg-node" });
+    const before = { proposals: await count("proposals"), checkIns: await count("check_ins") };
+
+    const needs = await say("which topics needs to be done if i want to practice concurrency in mongodb?", "mongodb");
+    expect(needs.status).toBe(201);
+    expect(needs.body.messages[1].text).toMatch(/^To get to How MongoDB stores data you still need/);
+    expect(needs.body.messages[1].cards.map((c: { type: string }) => c.type)).toEqual(["topics", "prompt"]);
+
+    const off = await say("is Atlas Device Sync in my map?", "mongodb");
+    expect(off.body.messages[1].cards).toContainEqual({ type: "offmap", query: "Atlas Device Sync" });
+
+    // The cards come back as stored, so a reload shows the same reply.
+    const { body } = await request(app).get("/api/helper/mongodb/messages?limit=2").set(ada.auth);
+    expect(body.messages.at(-1).cards).toContainEqual({ type: "offmap", query: "Atlas Device Sync" });
+
+    expect(await count("proposals")).toBe(before.proposals);
+    expect(await count("check_ins")).toBe(before.checkIns);
+  });
+
   it("keeps each subject's thread, and each student's, apart", async () => {
     await say("what's next", "redis");
     const bob = await registerStudent(DOMAIN, "Bob");

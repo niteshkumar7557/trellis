@@ -182,11 +182,11 @@ export function namedWords(text: string): string[] {
 // something in a question and nothing in a topic's name.
 const ASKING_WORDS = new Set(
   (
-    "topics lessons subjects which what whats what's where wheres where's when how why who does did can could should would will shall " +
+    "topics lessons subjects which what wat wht whats what's where wheres where's when how why who does did can could should would will shall " +
     "you your there their tell show shows map maps route roadmap goal goals trellis app " +
     "cover covers covered covering include includes included including have has teach teaches taught contain contains " +
     "mention mentions part parts any anything something need needs needed required require requires must " +
-    "before after ready far from unlock unlocks open opens comes come first next learn learning study studying " +
+    "before b4 after ready far from unlock unlocks open opens comes come first next learn learning study studying " +
     "practice practise practicing practising know want wanna if get reach done finish finishing able start starting " +
     "hard difficult long take takes big many much time inside not isn't isnt aren't arent there's theres " +
     "prerequisite prerequisites prereq prereqs anywhere or than"

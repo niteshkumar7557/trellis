@@ -134,7 +134,7 @@ const WHY_STUCK = /(why (am i|i'?m) stuck|what'?s (wrong|holding me back|in the 
 // a question shape, not a topic word, so a report ("finished X, what's next?") still
 // leads with its report and is read as one (see readByRules).
 const NEEDS =
-  /\b(what|which)\b[^?]*\b(need|needs|needed|required|have to|must)\b|\b(what|which)\b[^?]*\bbefore\b|\bready for\b|\bhow far (am i |is it |are we )?(from|to)\b|\bprereq|\bdo i need\b.+\bfor\b|\bis\b.+\bneeded for\b|\b(learn|do|study|start with)\b.+\bor\b.+\bfirst\b/i;
+  /\b(what|wat|wht|which)\b[^?]*\b(need|needs|needed|required|have to|must)\b|\b(what|wat|wht|which)\b[^?]*\b(before|b4)\b|\bready for\b|\bhow far (am i |is it |are we )?(from|to)\b|\bprereq|\bdo i need\b.+\bfor\b|\bis\b.+\bneeded for\b|\b(learn|do|study|start with)\b.+\bor\b.+\bfirst\b/i;
 const AFTER = /\bwhat (comes|is|'s|do i (learn|do|study)) after\b|\bafter (i('?ve| have)? )?(finish|learn|do|know)\b|\bunlocks?\b|\bleads? to\b|\bbuilds? on\b/i;
 const COVERAGE =
   /\b(on|in) (my|the|this|your) (map|route|goal|roadmap|list)\b|\bpart of (my|the|this) (goal|map|route)\b|\b(does|do|will|is|can) (my |the |this |your )?(map|trellis|route|goal|it|you) (have|has|cover|include|teach|contain|mention|show)|\bis there\b|\bwhere (is|are|'s|do i find|can i find)\b|\b(is|are)\b[^?]*\b(covered|included)\b|\bwhat'?s (in|inside)\b|\bwhat is (in|inside)\b|\bhow (hard|difficult|long|big) (is|are|does|do|will)\b/i;
@@ -144,7 +144,8 @@ const PROGRESS =
 // of these shapes. "What can I skip?" without a topic is about the whole goal; "can I skip
 // X?" stays the skip path.
 const PLAN = /\bwhat (else )?(can|could|should) i skip\b|\bwhich (topics )?can i skip\b|\bwhat'?s skippable\b|\b(which|what) goal\b|\bdifference between (the )?goals\b|\bcompare (the )?goals\b|\boverwhelm|\btoo much\b|\bwhere do i even\b|\bdon'?t know where to (start|begin)\b/i;
-const PLAN_TIME = /\b(what|should|plan|study|spend|free|have|got|get through|fit)\b/i;
+// With minutes, a question shape too: "got flatlist done in 30 mins" is a report.
+const PLAN_TIME = /\b(what|wat|should|plan|spend|free|get through|fit)\b|\?/i;
 
 // "Do I need X for Y?", "should I learn X or Y first?": two topics to compare.
 const PAIR = [/\bdo i need (.+?) (?:for|before) (.+)/i, /\bis (.+?) needed (?:for|before) (.+)/i, /\b(?:learn|do|study|start with) (.+?) or (.+?) first\b/i];
@@ -180,7 +181,10 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
   // A question about the map: what something needs, what it opens, whether it's there.
   // Unless the message leads with a report ("finished X, what comes after?"): then it is a
   // check-in first, as before.
-  const guidance = !(outcome && leadsWithReport(text)) ? questionAbout(text, ctx) : null;
+  // Time to plan is checked even then: "I got 30 mins, what should I study?" opens with
+  // "got" but reports nothing.
+  const planning = minutesIn(text) !== null && PLAN_TIME.test(text);
+  const guidance = planning || !(outcome && leadsWithReport(text)) ? questionAbout(text, ctx) : null;
   if (guidance) return guidance;
 
   if (EXPLAIN.test(text) && !NEXT.test(text)) {

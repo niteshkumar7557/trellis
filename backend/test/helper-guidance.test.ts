@@ -343,3 +343,48 @@ describe("E: planning", () => {
     noCard(reply);
   });
 });
+
+// ------------------------------------------------------------------ the evaluation set
+//
+// More phrasings, each with the path the rules must read (helper-guidance.md §4 "Tests").
+// Typos, short forms and Hinglish, as students type with the AI off. The same list can be
+// sent to GLM 5 once to measure the model (see team-tasks/helper-guidance.md); here it
+// guards the rules, which are what basic mode and the demo run.
+
+describe("evaluation set: the rules read each phrasing as the right kind of question", () => {
+  const cases: [string, string, SubjectId][] = [
+    ["what topics do i need for aggregation", "needs", "mongodb"],
+    ["wat do i need b4 sharding?", "needs", "mongodb"],
+    ["prereqs for $lookup?", "needs", "mongodb"],
+    ["am i ready for consumer groups", "needs", "redis"],
+    ["flatlist se pehle kya chahiye? what do i need before flatlist", "needs", "react-native"],
+    ["which topics need to be done before navigation?", "needs", "react-native"],
+    ["what comes after state?", "after", "react-native"],
+    ["what does replication unlock", "after", "redis"],
+    ["is gridfs on my map?", "coverage", "mongodb"],
+    ["does the map have hash slots?", "coverage", "redis"],
+    ["where is expo router on my map", "coverage", "react-native"],
+    ["how hard is aggregation?", "coverage", "mongodb"],
+    ["how long is flatlist?", "coverage", "react-native"],
+    ["is redux in my map", "coverage", "react-native"],
+    ["how much is left", "progress", "redis"],
+    ["how many topics have i done?", "progress", "react-native"],
+    ["what did i study this week", "progress", "mongodb"],
+    ["what's shaky?", "progress", "redis"],
+    ["i got 30 mins, what should i study", "plan", "redis"],
+    ["have an hour today, plan?", "plan", "react-native"],
+    ["what else can i skip", "plan", "mongodb"],
+    ["what's the difference between the goals?", "plan", "redis"],
+    ["too much stuff, i'm overwhelmed", "plan", "react-native"],
+    // The old paths stay where they were.
+    ["what's next?", "next", "mongodb"],
+    ["can I skip replica sets?", "skip", "mongodb"],
+    ["why am i stuck?", "why_stuck", "redis"],
+    ["explain flatlist", "explain", "react-native"],
+    ["finished flatlist, keys were easy", "report", "react-native"],
+    ["is there a dark mode?", "app_help", "mongodb"],
+  ];
+  it.each(cases)("%s → %s", (text, path, subject) => {
+    expect(readByRules(text, ctx(subject)).path).toBe(path);
+  });
+});
