@@ -49,6 +49,15 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
 
 ## Where things stand (21 Nov 2026)
 
+- **QA fixes (29 Nov 2026): on branch `fix/qa-2026-11-29`, not merged, not released.** From
+  `team-tasks/qa-2026-11-29/REPORT.md` §6, one commit each, each confirmed by a failing test
+  first: H1 (a 429 on refresh no longer shows the sample student; refresh limited per
+  session), H2 to H5 (an answer stays on its topic; an off-map or misspelt topic asks
+  instead of using the topic in focus; "Nothing to add" calls no model), H8 (guide matches
+  whole words), the 2,000-character message, the stuck reply's wording and memory line,
+  and the API's 500s after deletion and on a bad charset. **Left for later:** H6/H7 and the
+  §5 curriculum changes, and the Redis redesign. Counts: backend `npm test` 358,
+  `npm run test:integration` 104.
 - **Landing page follows the theme (23 Nov 2026): merged into `main` with a merge commit
   and pushed; not released yet** (run `./deploy/release.sh` once CI is green). The wall
   behind the hero and the footer is near-white in light mode and charcoal in dark mode

@@ -483,11 +483,12 @@ Every error leaves the server in one shape:
 |---|---|---|
 | 400 | `invalid_request`, `invalid_json` | The body does not fit its schema, or names an id that is not in `shared/data` |
 | 400 | `reset_link_invalid` | A reset link that is unknown, expired or already used |
-| 401 | `unauthorized`, `invalid_credentials` | No valid token; wrong email or password |
+| 401 | `unauthorized`, `invalid_credentials` | No valid token, or a token whose account was deleted (its write breaks the foreign key to `users`, mapped in `errorHandler`; until 29 Nov 2026 that was a 500); wrong email or password |
 | 403 | `forbidden`, `wrong_password` | Signed in, but not allowed; the password given to delete the account is wrong or missing. 403, not 401, because the frontend answers every 401 by refreshing and retrying |
 | 404 | `not_found` | No such route or row (also when the row is someone else's) |
 | 409 | `email_taken`, `proposal_not_open` | The request conflicts with the current state |
 | 413 | `too_large` | Body over 100 KB |
+| 415 | `unsupported_body` | A Content-Type charset other than UTF-8, or a Content-Encoding `express.json()` can't read |
 | 429 | `rate_limited`, `daily_limit` | Too many requests |
 | 500 | `internal` | A bug or an outage on our side |
 
@@ -1161,16 +1162,18 @@ deploy (`docs/aws.md` §6). Secrets are never committed and never baked into an 
   development the Next rewrite makes it unnecessary too.
 - **Every query is parameterised** and scoped by the token's user id.
 - **Input limits:** bodies up to 100 KB (larger answers `413`); a helper message up to
-  2,000 characters; an experience up to 500; a name up to 60.
-- **Rate limits** (`express-rate-limit`, in memory, which is correct for one server):
+  2,000 characters (`MESSAGE_MAX` in `shared/types.ts`, which the chat box also stops at,
+  so a full box is never lost to a 400); an experience up to 500; a name up to 60.
+- **Rate limits** (`express-rate-limit`, in memory, which is correct for one server). Only
+  these routes are limited; the rest of `/api` has none (a general per-user limit was
+  planned and never built, found 29 Nov 2026):
 
   | Routes | Limit | Keyed by |
   |---|---|---|
   | `/api/auth/login`, `/register`, `/reset-password` | 10 per 15 minutes, each route counted on its own (except that `GET /api/auth/google` shares login's count) | IP address |
   | `DELETE /api/me` | 10 per 15 minutes | IP address |
-  | `/api/auth/refresh` | 60 per 15 minutes | IP address |
+  | `/api/auth/refresh` | 60 per 15 minutes, and 600 per 15 minutes per address as a ceiling (29 Nov 2026: per address alone, one person's tabs on a shared Wi-Fi used it up and saw the sample student) | the refresh token's hash; IP address for the ceiling |
   | `POST /api/helper/*/messages` | 30 per minute | user id |
-  | everything else under `/api` | 300 per minute | user id, or IP when signed out |
 
   Behind CloudFront and Caddy the visitor's address arrives in `X-Forwarded-For`, so
   Express must skip exactly those two proxies: `app.set("trust proxy", 2)`, from

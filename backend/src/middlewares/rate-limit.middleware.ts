@@ -12,9 +12,10 @@
 // share one limit.
 
 import type { Request } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import config from "../config/index.js";
 import { HttpError } from "../utils/http-error.js";
+import { hashToken } from "../utils/tokens.js";
 
 const MINUTE = 60 * 1000;
 
@@ -62,5 +63,27 @@ export const deleteAccountLimiter = makeLimiter(10, 15 * MINUTE);
  */
 export const helperLimiter = makeLimiter(30, MINUTE, config.rate_limits, (req) => `user:${req.userId}`);
 
-/** refresh: every open tab calls it on load and every 15 minutes, so it needs more room. */
-export const refreshLimiter = makeLimiter(60, 15 * MINUTE);
+/**
+ * refresh: every open tab calls it on load and every 15 minutes, so it needs more room.
+ *
+ * Counted per SESSION (the refresh token), not per address. Per address, 60 in 15 minutes
+ * was used up by one person with a few tabs on a shared Wi-Fi (QA, 29 Nov 2026: H1), and
+ * a whole class shares one address. A refresh can't guess a password, so the only thing to
+ * stop is one session refreshing in a loop.
+ *
+ * The key is the token's hash, never the token itself: the counts sit in memory, and a
+ * raw token there would be a live credential. A request with no token is counted by
+ * address (it will get a 401 anyway).
+ */
+export function refreshSessionKey(req: Request): string {
+  const token: unknown = req.get("X-Trellis-Client") === "mobile" ? req.body?.refreshToken : req.cookies?.refresh_token;
+  return typeof token === "string" ? `session:${hashToken(token)}` : `ip:${ipKeyGenerator(req.ip ?? "")}`;
+}
+export const refreshSessionLimiter = makeLimiter(60, 15 * MINUTE, config.rate_limits, refreshSessionKey);
+
+/**
+ * The per-session count alone would let a script send unlimited made-up tokens, each one
+ * a new key. This ceiling per address stops that, and it's set high enough for a class:
+ * 40 students with three tabs each, at one load and one timed refresh per tab, is 240.
+ */
+export const refreshAddressLimiter = makeLimiter(600, 15 * MINUTE);

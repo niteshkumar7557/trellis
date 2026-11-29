@@ -8,7 +8,8 @@
 //         the store applies what the server answers.
 //
 // On load the store tries one refresh (lib/api.ts). If the refresh cookie is good, it goes
-// live; if not, demo. While it finds out, mode is "loading" and the app shell waits.
+// live; if the server refuses it, demo. While it finds out, mode is "loading" and the app
+// shell waits; if the server is busy (429, 5xx, no answer), it keeps waiting and asks again.
 //
 // Screens never ask which mode they're in. They call `act.*` (setGoal, editCheckIn, ...),
 // and each action does the right thing for the mode. Derived facts (statuses, goal) are
@@ -20,7 +21,12 @@ import { TODAY, sampleCheckIns, sampleClaims, sampleExperiences, sampleMessages,
 import { deriveStatuses } from "@shared/graph";
 import { checkInText } from "@shared/helper";
 import type { AiUsage, ChatMessage, CheckIn, Claim, ClaimKind, Experience, Goal, PromptTake, Proposal, Status, Student, SubjectId } from "@shared/types";
-import { ApiError, api, refreshAccessToken, setAccessToken, whenSignedOut } from "./api";
+import { ApiError, BUSY, api, refreshAccessToken, setAccessToken, whenSignedOut } from "./api";
+
+// How long to wait before asking again when the first refresh got no answer, a 429 or a
+// 5xx. 30 seconds: the refresh limit's window is 15 minutes, so a 429 can last a while, and
+// one request every 30 seconds per tab adds almost nothing to the count.
+const RETRY_MS = 30_000;
 
 export interface State {
   student: Student;
@@ -323,9 +329,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // On load: signed in (live) or a visitor (demo)?
   useEffect(() => {
     let cancelled = false;
-    refreshAccessToken().then(async (signedIn) => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const start = async () => {
+      const result = await refreshAccessToken();
       if (cancelled) return;
-      if (!signedIn) return goDemo();
+      if (result === "refused") return goDemo();
+      if (result === "offline") {
+        // A 429, a 5xx or no answer: we don't know who this is yet. NOT the demo: a
+        // signed-in student shown the sample student thinks their record is gone (QA
+        // 29 Nov 2026, H1). Keep the skeleton, say so, and ask again in a while.
+        setError(BUSY);
+        retry = setTimeout(start, RETRY_MS);
+        return;
+      }
+      setError(null);
       try {
         await goLive();
       } catch {
@@ -334,10 +351,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         goDemo();
         setError("Couldn't load your map. You're seeing the sample until it's back.");
       }
-    });
+    };
+    void start();
     whenSignedOut(() => goDemo());
     return () => {
       cancelled = true;
+      clearTimeout(retry);
       whenSignedOut(null);
     };
   }, [goDemo, goLive]);

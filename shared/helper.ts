@@ -22,7 +22,7 @@ import {
   suspectsFor,
   type Suspect,
 } from "./graph";
-import { declines, findTopic, readKind, readOutcome, reasonIn, tidy } from "./parse";
+import { declines, findTopic, leadsWithReport, namedWords, readKind, readOutcome, reasonIn, tidy } from "./parse";
 import type { ChatMessage, CheckIn, Claim, Experience, ExperienceKind, Goal, Outcome, Proposal, Status, SubjectId } from "./types";
 
 export interface HelperContext {
@@ -119,8 +119,10 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
   const isQuestion = /\?\s*$/.test(text) || NEXT.test(text) || SKIP.test(text) || WHY_STUCK.test(text) || EXPLAIN.test(text);
   const named = found.topicId ? [found.topicId] : [];
 
-  // The answer to the question just asked, unless the student moved on to something new.
-  if (pending && !isQuestion && !(found.topicId && outcome && found.topicId !== pending.pending.updates[0]?.topicId)) {
+  // The answer to the question just asked, unless the student moved on to something new:
+  // a report on another topic that LEADS the message (parse.ts says why; QA H2).
+  const movesOn = found.topicId !== null && outcome !== null && found.topicId !== pending?.pending.updates[0]?.topicId && leadsWithReport(text);
+  if (pending && !isQuestion && !movesOn) {
     return reading("answer", text, { experiences: experiencesInAnswer(text, pending.kind) });
   }
 
@@ -130,8 +132,10 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
     return reading("explain", text, { topicIds: named, bigId: found.bigId });
   }
 
+  // A report on a topic outranks a guide entry: "went through threads… why does it keep
+  // running?" is a check-in with a question, not a question about Trellis (QA H8).
   const faq = helpTopicIn(text);
-  if (faq) return reading("app_help", text, { help: faq });
+  if (faq && !(outcome && found.topicId)) return reading("app_help", text, { help: faq });
 
   if (WHY_STUCK.test(text)) return reading("why_stuck", text);
   if (SKIP.test(text)) return reading("skip", text, { topicIds: named, bigId: found.bigId });
@@ -141,11 +145,14 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
     // drop any subtopic matched only by a keyword, so the reply asks which one.
     const vague = found.bigId !== null && !found.named;
     const why = reasonIn(text);
+    // "…but why do animations keep running?" is something still unclear: a "hard" note,
+    // never "felt easy".
+    const kind = why && /\?\s*$/.test(why) ? "hard" : why ? readKind(why, QUESTION[outcome].kind) : "easy";
     return reading("report", text, {
       topicIds: vague ? [] : named,
       bigId: found.bigId,
       outcome,
-      experiences: why ? [{ kind: readKind(why, QUESTION[outcome].kind), text: why, line: tidy(why) }] : [],
+      experiences: why ? [{ kind, text: why, line: tidy(why) }] : [],
     });
   }
 
@@ -196,10 +203,25 @@ export function replyFor(r: Reading, ctx: HelperContext): Reply {
       return canSkip(id, ctx);
     }
     case "report": {
+      // Typed while the helper waits on its question, and not opening with a report of
+      // its own: it's the answer, whatever the reader said. Both readers misread these
+      // (QA 29 Nov 2026): "pushing was easy, params confusing" retargeted the card to
+      // Route params (H2), and "Nothing to add" asked the question again, forever (H5).
+      // A tap has no words (said is ""), so a tap on another topic still reports it.
+      const pending = pendingQuestion(ctx);
+      if (pending && r.said && (declines(r.said) || !leadsWithReport(r.said))) {
+        const experiences = declines(r.said) ? [] : r.experiences.length ? r.experiences : experiencesInAnswer(r.said, pending.kind);
+        return answer(experiences, pending);
+      }
       // A model may report without saying how it went; without an outcome there is
       // nothing to propose, so answer it like any other message.
       if (!r.outcome) return replyFor({ ...r, path: "other" }, ctx);
       if (r.topicIds.length === 0 && r.bigId) return chooseInside(r.bigId, r.outcome, ctx);
+      // No topic found, but the message names something ("I learned GraphQL", "stuck on
+      // consumr groups"): it's not on the map or it's misspelt. Never fall back to the
+      // open topic then (H3, H4): ask.
+      const unknown = r.topicIds.length === 0 && r.said ? namedWords(r.said) : [];
+      if (unknown.length) return chooseAny(r.outcome, ctx, unknown);
       const ids = r.topicIds.length ? r.topicIds : [contextTopic(ctx)].filter((id): id is string => id !== null);
       if (!ids.length) return chooseAny(r.outcome, ctx);
       return proposeOrAsk(r.outcome, ids, r.experiences, r.said, ctx);
@@ -326,15 +348,25 @@ function chooseInside(bigId: string, outcome: Outcome, ctx: HelperContext): Repl
   };
 }
 
-function chooseAny(outcome: Outcome, ctx: HelperContext): Reply {
+/**
+ * "Which topic was that?", with the likely ones to tap. `unknown`: the words the student
+ * used that match no topic, so the reply can say it found nothing for them, instead of
+ * quietly picking a topic.
+ */
+function chooseAny(outcome: Outcome, ctx: HelperContext, unknown: string[] = []): Reply {
   const next = ctx.goal ? nextTopic(ctx.goal, ctx.statuses) : null;
   const active = ctx.checkIns
     .filter((c) => topicById.get(c.topicId)?.subjectId === ctx.subjectId)
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((c) => c.topicId);
   const ids = [...new Set([...(next ? [next.id] : []), ...active])].slice(0, 4);
+  const text = unknown.length
+    ? `I couldn't find "${unknown.slice(0, 4).join(" ")}" on your ${subjectById.get(ctx.subjectId)!.name} map, so I haven't marked anything. ${
+        ids.length ? "If it was one of these, tap it. If it isn't on the map, there's nothing to save." : "Tell me the topic's name as the map shows it."
+      }`
+    : "Which topic was that?";
   return {
-    text: "Which topic was that?",
+    text,
     cards: ids.length ? [{ type: "choose", outcome, options: ids.map((id) => ({ label: topicById.get(id)!.name, topicIds: [id] })) }] : [],
   };
 }
@@ -355,12 +387,19 @@ export function afterSave(proposal: Proposal, ctx: HelperContext, before: Set<st
     const s = suspectsFor(update.topicId, ctx.statuses, ctx.checkIns, ctx.experiences)[0];
     const topic = topicById.get(update.topicId)!;
     const keep = ctx.goal ? importanceOf(topic.id, ctx.goal, requiredFor(ctx.goal)) : null;
-    const unlock = pastUnlocks(ctx.checkIns, ctx.experiences).at(-1);
     if (s) {
+      // "Last time, going back to X got you through Y": only when it's about this case, the
+      // same suspect or the same big topic. Any unlock at all named FlatList in the Redis
+      // thread and under Route params (QA 29 Nov 2026).
+      const unlock = pastUnlocks(ctx.checkIns, ctx.experiences)
+        .filter((u) => u.via.id === s.topic.id || bigOf(u.stuckOn.id) === bigOf(topic.id))
+        .at(-1);
+      // The skip reason is about the STUCK topic, so it names it and comes after the
+      // suspect's sentences: straight after "because of X", "Don't skip this" read as X.
       return {
         text: `Saved. You may be stuck because of ${s.topic.name}: ${topic.name} needs it, and ${weakBecause(s, ctx.claims)}${
-          keep ? ` ${keep.reason}` : ""
-        }${unlock ? ` Last time, going back to ${unlock.via.name} got you through ${unlock.stuckOn.name}.` : ""} Here's a prompt that starts there.${grew}`,
+          unlock ? ` Last time, going back to ${unlock.via.name} got you through ${unlock.stuckOn.name}.` : ""
+        } Here's a prompt that starts there.${keep ? ` As for ${topic.name}: ${keep.reason}` : ""}${grew}`,
         cards: [{ type: "prompt", topicId: s.topic.id }],
       };
     }
@@ -434,14 +473,15 @@ function whyStuck(ctx: HelperContext): Reply {
 // The real helper gets this as a short guide in its instructions, so it never invents features.
 
 // Keyed, so a Reading can name the entry (GLM 5 picks one of these keys; the rules match `when`).
-// Checked in this order: the first match wins.
+// Checked in this order: the first match wins. Whole words (\b), or "blocked" matches
+// "locked" and a check-in about a blocked thread gets the big-topics text (QA H8).
 const GUIDE = {
-  faded: { when: /(faded|pale|grey|gray|see.?through)/i, say: "Faded topics aren't needed for your goal. They're not unimportant, just skippable for what you chose." },
-  dashed: { when: /(dashed|dotted)/i, say: "A dashed border means the topic is optional inside its big topic." },
-  big_topics: { when: /(big topic|closed|locked|hidden|opens?|reveal|look inside)/i, say: "Your map starts with big topics. Each one opens into its smaller topics when you reach it: when the next topic is inside, when you tell me about one of them, or when you press Look inside now." },
+  faded: { when: /\b(faded|pale|grey|gray|see.?through)\b/i, say: "Faded topics aren't needed for your goal. They're not unimportant, just skippable for what you chose." },
+  dashed: { when: /\b(dashed|dotted)\b/i, say: "A dashed border means the topic is optional inside its big topic." },
+  big_topics: { when: /\b(big topics?|closed|locked|hidden|opens?|reveal(s|ed)?|look inside)\b/i, say: "Your map starts with big topics. Each one opens into its smaller topics when you reach it: when the next topic is inside, when you tell me about one of them, or when you press Look inside now." },
   goal: { when: /(change|switch).*(goal)|goal.*(change|switch)/i, say: "Use the goal menu next to the subject name at the top of the map. Your progress stays; only what counts as skippable changes." },
   prompts: { when: /(prompt).*(work|made|built|come from)|how.*prompt/i, say: "Each prompt is put together from three things: the topics you know around it, what you've told me about how things went, and fixed instructions for your AI. No AI writes it." },
-  data: { when: /(delete|erase|remove).*(data|everything|account)|export/i, say: "Settings has Export and Delete everything. Single check-ins and notes can be changed or deleted on the Check-ins page." },
+  data: { when: /(delete|erase|remove).*(data|everything|account)|\bexport\b/i, say: "Settings has Export and Delete everything. Single check-ins and notes can be changed or deleted on the Check-ins page." },
   theme: { when: /(dark|light) (mode|theme)|theme/i, say: "The theme follows your system. You can pick light or dark in Settings, or with the button at the top right." },
   what_you_do: { when: /(what can you do|help me|how do i use|what do you do)/i, say: "Tell me what you studied and how it went, and I'll update your map once you confirm. I can also tell you what's next, whether you can skip something, why you might be stuck, and give you a prompt for any topic." },
 } satisfies Record<string, { when: RegExp; say: string }>;
@@ -456,6 +496,16 @@ function helpTopicIn(text: string): HelpTopic | null {
 }
 
 // ---------------------------------------------------------------- context
+
+/**
+ * True when a typed message needs no model: declining the question the helper is waiting
+ * on ("Nothing to add", "no", "skip"). The rules read that exactly, and design §12 says the
+ * chips cost no AI; sending it to GLM 5 cost allowance and once read it as a new report,
+ * asking the question again forever (QA 29 Nov 2026, H5).
+ */
+export function skipsModel(text: string, ctx: HelperContext): boolean {
+  return pendingQuestion(ctx) !== null && declines(text);
+}
 
 /**
  * The question the helper just asked and is waiting on, if any: the helper message before

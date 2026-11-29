@@ -125,7 +125,7 @@ path: pick exactly one.
 - app_help: asks how Trellis itself works (the map, faded or dashed topics, big topics, goals, prompts, data, theme, what Trellis can do).
 - other: anything else.
 
-topicIds: the ids of the subtopics the message is about, copied exactly from the "-" lines of the topic list. Never invent an id. [] when it names none, or only says "it" or "this".
+topicIds: the ids of the subtopics the message is about, copied exactly from the "-" lines of the topic list. Never invent an id. [] when it names none, or only says "it" or "this". If the message is about something that is not in the list (another technology, a misspelt name you can't match), topicIds is [] too: never the nearest topic.
 bigId: when the message names a big topic (a "#" line) without naming any of its subtopics, that big topic's id. Otherwise null.
 outcome: only for report. got = finished or understood it. partly = some of it, partway. stuck = lost, confused, can't get it. null for every other path.
 experiences: what they said about how it went, one item per point.

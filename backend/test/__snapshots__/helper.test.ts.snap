@@ -236,20 +236,30 @@ exports[`respond(): the rule-based helper > answering the helper's question > on
 
 exports[`respond(): the rule-based helper > answering the helper's question > the keys prop confused me 1`] = `
 {
-  "asks": {
-    "kind": "hard",
-    "pending": {
-      "experiences": [],
-      "said": "the keys prop confused me",
-      "updates": [
-        {
-          "outcome": "stuck",
-          "topicId": "rn-props",
-        },
-      ],
+  "cards": [
+    {
+      "proposal": {
+        "experiences": [
+          {
+            "kind": "hard",
+            "line": "The keys prop confused me.",
+            "text": "the keys prop confused me",
+            "topicId": "rn-flatlist",
+          },
+        ],
+        "said": "",
+        "updates": [
+          {
+            "outcome": "stuck",
+            "topicId": "rn-flatlist",
+          },
+        ],
+      },
+      "state": "open",
+      "type": "confirm",
     },
-  },
-  "text": "Sounds like you're stuck on Props. What's confusing about it?",
+  ],
+  "text": "Here's what I'll save. Change anything that's wrong.",
 }
 `;
 
