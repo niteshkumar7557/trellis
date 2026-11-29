@@ -14,7 +14,7 @@
 // reader's instructions or schema change, never on every `npm test`.
 
 import { goalById } from "@shared/data";
-import { replyFor, type HelperContext, type Reading } from "@shared/helper";
+import { readByRules, replyFor, type HelperContext, type Reading } from "@shared/helper";
 import type { SubjectId } from "@shared/types";
 import { callForJson } from "../src/ai/bedrock.js";
 import { checkReading, instructionsFor, MAX_TOKENS, messageFor, READING_SCHEMA, warmUp } from "../src/ai/reader.js";
@@ -48,7 +48,7 @@ async function main() {
   console.log("Warming up the schema (can take up to 90 s the first time)…");
   if (!(await warmUp())) console.log("Warm-up failed or was skipped; going on anyway.");
 
-  const rows: { text: string; want: string; got: string; ok: boolean; reply: string; ms: number }[] = [];
+  const rows: { text: string; want: string; got: string; ok: boolean; liveOk: boolean; reply: string; ms: number }[] = [];
   for (const e of EVAL_CASES) {
     const c = ctx(e.subject);
     const started = Date.now();
@@ -67,13 +67,20 @@ async function main() {
     const got = reading?.path ?? "(no reading)";
     const reply = reading ? replyFor(reading, c).text : "";
     const ok = got === e.path && (!e.says || reply.includes(e.says));
-    rows.push({ text: e.text, want: e.path, got, ok, reply, ms });
+    // What production would answer: the model's reading, or the rules' when the model gave
+    // none or was slower than the helper waits (helper.controller.ts falls back the same way).
+    const used = reading && ms <= config.ai.timeout_ms ? reading : readByRules(e.text, c);
+    const live = replyFor(used, c).text;
+    const liveOk = used.path === e.path && (!e.says || live.includes(e.says));
+    rows.push({ text: e.text, want: e.path, got, ok, liveOk, reply, ms });
     process.stdout.write(ok ? "." : "x");
   }
   console.log("\n");
 
   const pass = rows.filter((r) => r.ok).length;
   console.log(`GLM 5 (${config.ai.reader_model}): ${pass} of ${rows.length} right (${Math.round((pass / rows.length) * 100)}%).`);
+  const live = rows.filter((r) => r.liveOk).length;
+  console.log(`As the helper would answer (the model within ${config.ai.timeout_ms} ms, else the rules): ${live} of ${rows.length}.`);
   const paths = [...new Set(EVAL_CASES.map((e) => e.path))];
   for (const p of paths) {
     const of = rows.filter((r) => r.want === p);

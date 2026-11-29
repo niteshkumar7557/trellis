@@ -148,7 +148,7 @@ const PLAN = /\bwhat (else )?(can|could|should) i skip\b|\bwhich (topics )?can i
 const PLAN_TIME = /\b(what|wat|should|plan|spend|free|get through|fit)\b|\?/i;
 
 // "Do I need X for Y?", "should I learn X or Y first?": two topics to compare.
-const PAIR = [/\bdo i need (.+?) (?:for|before) (.+)/i, /\bis (.+?) needed (?:for|before) (.+)/i, /\b(?:learn|do|study|start with) (.+?) or (.+?) first\b/i];
+const PAIR = [/\bdo i need (.+?) (?:for|before) (.+)/i, /\bis (.+?) (?:needed|required) (?:for|before) (.+)/i, /\b(?:learn|do|study|start with) (.+?) or (.+?) first\b/i];
 
 const reading = (path: ReadingPath, said: string, over: Partial<Reading> = {}): Reading => ({
   path,
@@ -631,10 +631,17 @@ const LIST_MAX = 10;
 
 /** needs / after / coverage: find the topic (or say it isn't there), then answer. */
 function aboutTheMap(r: Reading, ctx: HelperContext): Reply {
-  // "Do I need X for Y?": two topics, compared by their links.
-  if (r.path === "needs" && r.topicIds.length >= 2) return pairAnswer(r.topicIds[0], r.topicIds[1], r.said, ctx);
+  // "Do I need X for Y?": two topics, compared by their links. Only when the words ask for a
+  // comparison: GLM 5 also lists several ids for one thing ("what's in the way of change
+  // streams?" came back as Watching changes and Resuming), and comparing those answered a
+  // question nobody asked (live run, 30 Nov 2026).
+  const asksPair = PAIR.some((re) => re.test(r.said));
+  if (r.path === "needs" && r.topicIds.length >= 2 && asksPair) return pairAnswer(r.topicIds[0], r.topicIds[1], r.said, ctx);
 
-  let id: string | null = r.topicIds[0] ?? r.bigId;
+  // Several subtopics of ONE big topic, not compared: the student meant the big topic.
+  const bigs = new Set(r.topicIds.map((x) => bigOf(x)));
+  const oneBig = r.topicIds.length >= 2 && bigs.size === 1 ? [...bigs][0] : null;
+  let id: string | null = oneBig ?? r.topicIds[0] ?? r.bigId;
   const query = r.query ?? (r.said ? queryIn(r.said, ctx.subjectId) : null);
   // A model reading with no id but the student's words: match them ourselves. The model is
   // told never to give the nearest topic, so an empty list may still be a real name it

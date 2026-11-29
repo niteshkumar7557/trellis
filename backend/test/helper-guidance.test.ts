@@ -129,6 +129,16 @@ describe("A: what do I need for X", () => {
     expect(backwards.text).toMatch(/When you need a transaction first/);
   });
 
+  it("several topic ids from the model are not a comparison unless the words ask for one (live GLM 5 run, 30 Nov 2026)", () => {
+    // GLM 5 read "I want to get to change streams, what's in the way?" as needs with two
+    // ids inside Change streams, and the reply compared them ("Watching changes first…").
+    const reply = replyFor(
+      model({ path: "needs", topicIds: ["mg-watch", "mg-resume"], query: "change streams", said: "I want to get to change streams, what's in the way?" }),
+      ctx("mongodb"),
+    );
+    expect(reply.text).toMatch(/^To get through Change streams you still need/);
+  });
+
   it("the model's reading gets the same answer", () => {
     const c = ctx("mongodb");
     const reply = replyFor(model({ path: "needs", topicIds: ["mg-transactions"], said: "what's required for transactions" }), c);
