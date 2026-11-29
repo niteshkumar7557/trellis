@@ -23,7 +23,7 @@ import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { MAC_APP_URL, useIsDesktopApp } from "@/lib/desktop";
 import { ANDROID_APP_URL } from "@/lib/android";
 import { useStore } from "@/lib/store";
-import { bigTopicsOf, fromRoadmapSh, namesOf, SOURCE, subjectNames, subjects } from "@shared/data";
+import { bigTopicsOf, subjectNames, subjects } from "@shared/data";
 import { display } from "./fonts";
 import { HeroMap } from "./HeroMap";
 import { PromptSlip } from "./PromptSlip";
@@ -193,19 +193,11 @@ function Subjects() {
           );
         })}
       </div>
-      {/* Only the subjects whose topic lists started there (Subject.source); later ones are
-          designed from official sources (docs/subject-blueprint.md) and credit nothing. */}
+      {/* Every subject is designed from official sources (docs/subject-blueprint.md) since
+          the Redis redesign of 30 Nov 2026, so nothing is credited here any more. */}
       <p className={styles.subjectsNote} data-rise>
-        {fromRoadmapSh.length > 0 && (
-          <>
-            {fromRoadmapSh.length === subjects.length ? "Topic names and grouping" : `${namesOf(fromRoadmapSh)}'s topic names and grouping`} follow{" "}
-            <a href={SOURCE.url} target="_blank" rel="noreferrer">
-              {SOURCE.name}
-            </a>
-            .{" "}
-          </>
-        )}
-        The links between topics, and which ones you can skip, are ours.
+        Built from each technology&apos;s official docs and release notes. The links between topics, and which ones you
+        can skip, are ours.
       </p>
     </section>
   );
@@ -333,11 +325,6 @@ function Footer() {
           {subjects.map((s) => (
             <p key={s.id}>{s.name}</p>
           ))}
-          {fromRoadmapSh.length > 0 && (
-            <a href={SOURCE.url} target="_blank" rel="noreferrer">
-              {fromRoadmapSh.length === subjects.length ? "Topics" : `${namesOf(fromRoadmapSh)} topics`} adapted from {SOURCE.name}
-            </a>
-          )}
         </div>
         <div>
           <p className={styles.footHead}>Promises</p>

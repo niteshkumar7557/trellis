@@ -44,8 +44,8 @@ on 15 Nov 2026 (MongoDB 9.0, the Node.js and Go drivers, Mongoose;
 [docs/subjects/mongodb.md](docs/subjects/mongodb.md)). React Native was redesigned from official sources
 on 15 Nov 2026 (the React Native and Expo docs and release notes, Meta's course, the State of
 React Native survey and Stack Overflow; [docs/subjects/react-native.md](docs/subjects/react-native.md)).
-Redis's topic list is still adapted from the roadmap at [roadmap.sh](https://roadmap.sh) until
-its redesign; its links, core/optional marks, summaries and mistakes are ours. Any other
+Redis was redesigned on 30 Nov 2026 from Redis Open Source 8.12 and the redis.io docs
+([docs/subjects/redis.md](docs/subjects/redis.md)). Any other
 subject gets a "coming soon" for now. New subjects follow
 [docs/subject-blueprint.md](docs/subject-blueprint.md).
 

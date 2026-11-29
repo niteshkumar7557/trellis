@@ -181,7 +181,7 @@ prompt.
 | File | What's in it | Key exports |
 |---|---|---|
 | `types.ts` | Every shape: `Subject`, `Topic`, `Edge`, `Goal`, `Claim`, `CheckIn`, `Experience`, `PromptTake`, `Instruction`, `Proposal`, `Card`, `ChatMessage`, `Student`, `AiUsage`, `Status`, `SubjectId` | types only |
-| `data/react-native.ts`, `redis.ts`, `mongodb.ts` | One reviewed file per subject: its topics (with difficulty), links, goals and shortcuts. React Native and MongoDB come from official sources; Redis was adapted from roadmap.sh and credits it | the subject file |
+| `data/react-native.ts`, `redis.ts`, `mongodb.ts` | One reviewed file per subject: its topics (with difficulty), links, goals and shortcuts. All three come from official sources (Redis since its redesign, 30 Nov 2026); none credits another site | the subject file |
 | `data/build.ts` | Helpers for writing a subject file | `big()`, `sub()`, `edgesFrom()` |
 | `data/index.ts` | The list of subjects (adding one is one line here plus its id in `SubjectId`), the lookups, the worked-out big-topic links, and about 1,500 self-checks (`console.assert`) run on import | `subjects`, `topics`, `edges`, `goals`, `topicById`, `subjectById`, `goalById`, `kids`, `bigOf`, `topicsOf`, `bigTopicsOf`, `subtopicsOf` |
 | `data/instructions.ts` | Part 3 of every prompt: fixed instruction lines by layer (`base`, `status`, `topic`). The backend seeds these into Postgres | `instructions` |

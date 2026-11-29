@@ -14,13 +14,6 @@ const files: SubjectFile[] = [reactNative, redis, mongodb];
 
 export const subjects: Subject[] = files.map((f) => f.subject);
 
-/**
- * roadmap.sh, where the first two subjects' topic lists started (14 Nov 2026: new subjects
- * are designed from official sources instead, docs/subject-blueprint.md). Credited only
- * for the subjects whose `source` is on it.
- */
-export const SOURCE = { name: "roadmap.sh", url: "https://roadmap.sh" };
-export const fromRoadmapSh = subjects.filter((s) => s.source?.startsWith(SOURCE.url));
 
 /** "React Native and Redis": a list of subjects as a sentence fragment. */
 export function namesOf(list: Subject[]): string {

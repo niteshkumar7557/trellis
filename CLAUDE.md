@@ -49,6 +49,22 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
 
 ## Where things stand (21 Nov 2026)
 
+- **Redis redesign (30 Nov 2026): on branch `feature/subject-redis`, not merged, pushed
+  or released yet.** A short pass on the owner's request ("short and straightforward"): checked
+  against Redis Open Source 8.12 and the redis.io docs, with the QA teacher's review as the
+  review; no agent panel. 25 big topics, 113 subtopics (was 24 and 105). New "Redis from
+  your code" area (clients, caching patterns, locks, client-side caching), Functions,
+  vector sets, keyspace notifications, sharded Pub/Sub, licences and Valkey; Redis's current
+  names (Redis Insight, Query Engine, Redis Software, Redis Flex, "Built in since Redis 8");
+  consumer groups, LMOVE and blocking pops core; the teacher's link and rating fixes;
+  goals "Use Redis in my app", new "Run Redis in production", "All of Redis". Retired id:
+  `rd-commander`. The roadmap.sh credit is gone (`Subject.source`, `SOURCE`,
+  `fromRoadmapSh`). Record: `docs/subjects/redis.md`.
+- **On hold (owner, 30 Nov 2026): switching the helper's model.** Branch
+  `test/glm-guidance-eval` (not merged): `npm run ai:eval` measures a Bedrock model on 72
+  phrasings; GLM 5 read 67 (93%) on the first run; the branch also fixes what that run
+  found. The owner asked for the list of models this account can call (48 of 79 in Sydney;
+  every Claude and GPT-5/6 model is unavailable on the free plan) and will pick one.
 - **Helper guidance (29 Nov 2026): merged into `main` with a merge commit, pushed and
   released.** Branch `feature/helper-guidance` built `team-tasks/helper-guidance.md` scope
   A to E: the helper answers what a topic needs, what it unlocks, whether the map has it
@@ -148,7 +164,7 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
 - **Frontend:** the screens are finished and connected to the API (M6, on `main`):
   signed in is **live** (the record from the backend), signed out is a **demo** on the
   sample student. The topic graphs are real (`shared/data/react-native.ts`, `mongodb.ts`
-  from official sources; `redis.ts` adapted from roadmap.sh). See `docs/frontend.md` §10
+  from official sources; `redis.ts` too since its redesign on 30 Nov 2026). See `docs/frontend.md` §10
   and §11.
 - **`shared/`:** the domain code both apps run: types, data, graph, prompt, parse, helper.
   The frontend imports it as `@shared/*`. Keep it free of React, Next and Node-only APIs.
@@ -225,9 +241,8 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
     footer headings lead their items.
 - **Closed on 15 Nov 2026 without being built (owner: "mark all pending things done").**
   Don't treat these as done; reopen one only when the owner asks:
-  - the **Redis redesign** with the blueprint, and with it **removing the roadmap.sh
-    credit** (`Subject.source`, `SOURCE`, `fromRoadmapSh` and the docs that mention it).
-    Redis still credits roadmap.sh;
+  - the **Redis redesign** and removing the roadmap.sh credit: since done, as a short pass,
+    on 30 Nov 2026 (see "Where things stand");
   - React Native's skipped gates: the plan sign-off, a file-stage review round, the look
     in the browser;
   - MongoDB's unfinished checks: triaging the file-stage review, the rest of stage 9
@@ -261,10 +276,10 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
 
 ## Decisions already made (don't re-ask; the reasons are in design.md §16)
 
-- **Subjects:** React Native, Redis and MongoDB. Redis's topic names and grouping came from
-  roadmap.sh, and it keeps that credit (its redesign was closed unbuilt, 15 Nov 2026);
-  React Native (redesigned) and MongoDB (new) were built from official sources on
-  15 Nov 2026 and credit nothing.
+- **Subjects:** React Native, Redis and MongoDB, all from official sources and crediting
+  nothing: React Native (redesigned) and MongoDB (new) on 15 Nov 2026, Redis (redesigned,
+  a short pass on the owner's request) on 30 Nov 2026. Redis's first version came from
+  roadmap.sh; its ids stay, the credit is gone.
   Anything else gets a fixed "Coming soon", and the request is saved.
 - **New subjects (14 Nov 2026):** designed from **official sources split by job** (docs and
   release notes for facts, exam guides and official courses for scope, learner pain for

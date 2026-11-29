@@ -1463,7 +1463,7 @@ Update this table at the start of each planning session from `git log` and merge
 | React Native redesigned from official sources | done; live (its skipped review gates closed by the owner, 15 Nov 2026) | `main`, 15 Nov 2026 (squashed, `a4319bd`) |
 | MongoDB, a new subject from official sources | done; live (its unfinished checks closed by the owner, 15 Nov 2026) | `main`, 15 Nov 2026 (squashed, `88f81fa`) |
 | Loading skeleton, map lines in curved lanes, landing fixes | done; live | `main`, 15 Nov 2026 (squashed, `05d37de` and `bf1c0fc`) |
-| Redis redesign and removing the roadmap.sh credit | **closed without being built** (owner, 15 Nov 2026); Redis still credits roadmap.sh | — |
+| Redis redesign and removing the roadmap.sh credit | closed unbuilt on 15 Nov 2026, then done on 30 Nov 2026 as a short pass (owner); `docs/subjects/redis.md` | branch `feature/subject-redis`, 30 Nov 2026 |
 | Docs and comments brought up to date with the code; `docs/README.md`, `docs/codebase.md`, `docs/testing.md` added; a stale integration test fixed | done; no behaviour changed, so no release needed | `main`, 17 Nov 2026 (committed directly, on the owner's request) |
 | No graph database: the API reads the graph from `shared/data` in memory (§2); the driver, seed, drift check, health field, `graph_unavailable`, env variables and compose services removed | done; live | `main`, 21 Nov 2026 (merge commit of `chore/drop-graph-database`) |
 | CI: GitHub Actions runs every check on every push (`.github/workflows/ci.yml`); `release.sh` refuses a commit CI hasn't passed | done; first run green | `main`, 21 Nov 2026 (merge commit of `ci/github-actions`) |
