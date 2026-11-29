@@ -569,7 +569,11 @@ button.finding:hover { border-color: var(--control); color: var(--text); }
 
 @media (max-width: 900px) {
   .page { height: auto; display: block; overflow-y: auto; }
-  .header { grid-template-columns: 1fr; padding: 16px; }
+  /* minmax(0, …): a plain 1fr can't shrink below its widest no-wrap child, and the stuck
+     chip pushed the page 14px past a phone's edge (QA 29 Nov 2026). On a phone the chips
+     wrap their text instead. */
+  .header { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .finding { white-space: normal; height: auto; min-height: 30px; padding: 5px 12px; text-align: left; max-width: 100%; }
   .headerSide { grid-column: 1; grid-row: auto; flex-wrap: wrap; gap: 12px; }
   .body { display: block; border-top: 0; }
   .work { display: block; }

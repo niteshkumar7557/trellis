@@ -269,10 +269,15 @@
   }
   .frame[data-menu="open"] .brand { display: none; }
 
+  /* Four items on a phone (menu, title, search, theme), so four columns: with three, search
+     and the theme button wrapped onto a second row hidden under the page (QA 29 Nov 2026). */
   .topbar {
     grid-column: 1;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     padding: 0 8px;
+  }
+  .themeBtn {
+    grid-column: auto;
   }
 
   .topbar .menuBtn {
