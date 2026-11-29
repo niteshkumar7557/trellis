@@ -247,6 +247,18 @@ and it looks like a study diary that answers back, not like ChatGPT.
   One question per update, never repeated. If your message already says why (*"got
   flatlist, keys confused me"*), it skips the question and goes straight to the confirm
   card. If you'd rather not answer, the card still comes, with just the status.
+
+  **Whatever you type while it waits is your answer**, about the topic it asked about,
+  even if it mentions another topic or sounds like a new report (*"pushing was easy, params
+  confusing"* stays on Stack navigation). Only a message that **opens** with a report of its
+  own (*"finished Route params"*, *"I'm stuck on Tabs now"*) moves on. Declining ("Nothing
+  to add", "no", "skip") calls no model. Our code decides this, whichever reader read the
+  message (QA, 29 Nov 2026).
+
+  **"Finished it" means the topic in focus; "I learned GraphQL" doesn't.** When a message
+  names something that matches no topic (another technology, or a typo like *"consumr
+  groups"*), the helper says it couldn't find it on the map and offers likely topics to
+  tap. It never puts that progress on the topic in focus.
 - **Once you've saved, it tells you what to do,** with a ready prompt: the next topic after
   a done, the likely real problem after a stuck (§8), the same topic after a partly.
 - **Answers questions about your map**: *"what next?"*, *"can I skip Streams?"*, *"why am I
@@ -385,7 +397,7 @@ in the Sydney region, beside the server.
 
 | What you do | Who handles it |
 |---|---|
-| Tap a button (Got it, Partly, Stuck, a choice card) | Our code. No model is called |
+| Tap a button (Got it, Partly, Stuck, a choice card), or decline the helper's question ("Nothing to add") | Our code. No model is called |
 | Type a message | One GLM 5 call reads it and returns a small typed answer: what kind of message it is, which topic, how it went, and a clean line. Our code then decides the reply |
 | The model is slow or fails, or an AI limit is reached (yours for the day or the week, or the whole site's for the day) | Our rule-based reader (`shared/helper.ts`, `shared/parse.ts`) reads the message instead: "basic mode". The helper keeps working, just less cleverly, and says so |
 

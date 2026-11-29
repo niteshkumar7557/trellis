@@ -91,3 +91,64 @@ export const declines = (text: string) =>
   /^(no|nope|nah|nothing|nothing to add|none|skip|pass|not now|later|idk|dunno|n\/a|-)[.!]?$/i.test(text.trim());
 
 export const nameOf = (id: string) => topicById.get(id)?.name ?? id;
+
+// ---------------------------------------------------------------- a new report, or an answer?
+//
+// While the helper waits on its one question ("What's confusing about it?"), the answer
+// is full of outcome words and often names something nearby: "pushing was easy, params
+// confusing" is about Stack navigation, though "params" is Route params' keyword and
+// "confusing" is a stuck word. Reading that as a new report retargeted the card (QA
+// 29 Nov 2026, H2). A student who really moves on says so up front: "finished Route
+// params", "I'm stuck on Tabs now", "also did FlatList". So only a message that LEADS
+// with a report counts as moving on.
+//
+// The trade-off: "Route params is done" while asked about Stack navigation is read as the
+// answer, and lands as a note on Stack navigation. The card shows the topic and the note
+// before anything is saved, so that slip is visible and one Cancel away; a retargeted card
+// hid the topic the student had just picked.
+const LEADS =
+  /^\s*(?:(?:ok(?:ay)?|also|and|now|actually|btw|next|then|so|update)[,:]?\s+)*(?:i\s*(?:'?ve|'?m|am|have|just)?\s+)?(?:just\s+|also\s+|now\s+|finally\s+)?(?:finished|completed?|done\b|got\b|learn(?:ed|t)|understood|did\b|studied|covered|went through|stuck|lost|confused|partly|halfway|started)/i;
+
+/** True when a message opens with a report of its own ("finished X", "I'm stuck on Y"). */
+export const leadsWithReport = (text: string) => LEADS.test(text);
+
+// ---------------------------------------------------------------- words that name nothing we know
+//
+// "finished it" means the topic open beside the chat. "I learned GraphQL" doesn't: it
+// names something, and that something isn't on the map. Saving it on the open topic made
+// GraphQL progress on find and findOne (QA 29 Nov 2026, H3), and a typo did the same
+// ("stuck on consumr groups" became Expiry, H4). So the open topic is used only when the
+// message names nothing else: when, after the outcome words and the reason are taken out,
+// only these little words are left.
+const LITTLE = new Set(
+  (
+    "i i'm im i've ive me my we it it's its this that these those them one ones the a an " +
+    "is am are was were be been have has had do with on of in at to for about from up out " +
+    "and or so but too also just now then finally today yesterday tonight earlier again already still " +
+    "all whole fully mostly completely totally properly really pretty quite very much more some bit little " +
+    "well good great fine nice ok okay alright yes yeah yep sure guess think thing things stuff " +
+    "topic lesson chapter part section module video tutorial exercise " +
+    "went going go call say said feel felt seems seemed easy hard " +
+    // Hinglish, as students type it with the AI off: "ho gaya", "samajh aa gaya".
+    "ho hogaya hogya gaya gya kar liya liye kiya maine mera mujhe ye yeh wo woh bhi aaj abhi hai tha thi samajh aa"
+  ).split(" "),
+);
+
+/**
+ * The words of a report that are neither outcome words, nor the reason, nor little words
+ * like "it" or "today": what the student named. Empty for "finished it" or "done, the keys
+ * were confusing"; ["graphql"] for "I learned GraphQL".
+ */
+export function namedWords(text: string): string[] {
+  const reason = reasonIn(text);
+  const head = reason ? text.slice(0, text.lastIndexOf(reason)) : text;
+  const g = (r: RegExp) => new RegExp(r.source, "gi");
+  return head
+    .replace(g(STUCK), " ")
+    .replace(g(PARTLY), " ")
+    .replace(g(GOT), " ")
+    .toLowerCase()
+    .split(/[^a-z0-9'+#.-]+/)
+    .map((w) => w.replace(/^[.'-]+|[.'-]+$/g, ""))
+    .filter((w) => w && !LITTLE.has(w));
+}

@@ -89,7 +89,7 @@ describe("respond(): the rule-based helper", () => {
 
   describe("answering the helper's question", () => {
     const cases: [string, ChatMessage[]][] = [
-      ["the keys prop confused me", asking("hard", "rn-flatlist", "stuck")],
+      ["the keys prop confused me", asking("hard", "rn-flatlist", "stuck")], // stays on FlatList: "prop" is only a keyword (QA H2)
       ["no", asking("hard", "rn-flatlist", "stuck")],
       ["the setup was easy, but styling took ages", asking("easy", "rn-state", "got")],
       ["it was all easy", asking("easy", "rn-state", "got")],

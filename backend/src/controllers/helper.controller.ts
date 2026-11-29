@@ -13,7 +13,7 @@
 
 import { goalById, subjectById, topicById } from "@shared/data";
 import { deriveStatuses } from "@shared/graph";
-import { readByRules, readTap, replyFor, type HelperContext, type Reading } from "@shared/helper";
+import { readByRules, readTap, replyFor, skipsModel, type HelperContext, type Reading } from "@shared/helper";
 import type { SubjectId } from "@shared/types";
 import type { Request, Response } from "express";
 import type { PoolClient } from "pg";
@@ -143,7 +143,8 @@ export async function postMessage(req: Request<{ subjectId: string }>, res: Resp
     readBy = "tap";
     studentText = body.pick.label;
   } else {
-    const byModel = await readByModel(body.text, ctx, userId);
+    // Declining the helper's question needs no model (skipsModel says why).
+    const byModel = skipsModel(body.text, ctx) ? null : await readByModel(body.text, ctx, userId);
     reading = byModel ?? readByRules(body.text, ctx);
     readBy = byModel ? "model" : "rules";
     studentText = body.text;
