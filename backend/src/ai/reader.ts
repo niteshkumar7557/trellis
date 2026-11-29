@@ -36,7 +36,7 @@ const EXPERIENCES_MAX = 4;
 // A Reading's JSON is about 60 to 150 tokens. 600 leaves room for a model that writes a
 // short reasoning block first, and still caps the cost of a runaway reply at $0.0023.
 // It is also what every call reserves for its output before it is sent (limits.ts).
-const MAX_TOKENS = 600;
+export const MAX_TOKENS = 600;
 
 // ---------------------------------------------------------------- the schema
 //
