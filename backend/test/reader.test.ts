@@ -77,6 +77,7 @@ describe("readByModel", () => {
       outcome: "stuck",
       experiences: [{ kind: "hard", text: "keyExtractor makes no sense", line: "keyExtractor confused me." }],
       help: null,
+      query: null,
       said: "stuck on flatlist, keyExtractor makes no sense",
     });
     expect(settleAiCall).toHaveBeenCalledWith("1", expect.objectContaining({ ok: true, error: null }));

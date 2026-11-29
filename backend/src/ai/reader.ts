@@ -22,12 +22,15 @@ import { z } from "zod";
 import config from "../config/index.js";
 import { callForJson } from "./bedrock.js";
 
-const PATHS = ["report", "answer", "next", "skip", "why_stuck", "explain", "app_help", "other"] as const;
+const PATHS = ["report", "answer", "next", "skip", "why_stuck", "explain", "app_help", "needs", "after", "coverage", "other"] as const;
 
 // The same limits the save route enforces on an experience (proposals.controller.ts).
 const TEXT_MAX = 500;
 // A message names a handful of topics at most; anything longer is the model listing.
 const TOPICS_MAX = 20;
+// The student's words for one thing ("Atlas Device Sync"). The subject request it may
+// become is VARCHAR(120), and the reply quotes it, so it is cut well short of that.
+const QUERY_MAX = 80;
 const EXPERIENCES_MAX = 4;
 
 // A Reading's JSON is about 60 to 150 tokens. 600 leaves room for a model that writes a
@@ -71,8 +74,9 @@ export const READING_SCHEMA = {
       },
     },
     help: { type: ["string", "null"], enum: [...HELP_TOPICS, null] },
+    query: { type: ["string", "null"] },
   },
-  required: ["path", "topicIds", "bigId", "outcome", "experiences", "help"],
+  required: ["path", "topicIds", "bigId", "outcome", "experiences", "help", "query"],
   additionalProperties: false,
 } as const;
 
@@ -89,6 +93,8 @@ const ModelReading = z.object({
   outcome: z.enum(["got", "partly", "stuck"]).nullable(),
   experiences: z.array(z.object({ kind: z.enum(["easy", "hard", "clicked"]), text: z.string(), line: z.string() })),
   help: z.string().nullable().catch(null),
+  // Missing or wrong becomes null: the reply then reads the words itself (queryIn).
+  query: z.string().nullable().catch(null),
 });
 
 // ---------------------------------------------------------------- the instructions
@@ -123,6 +129,9 @@ path: pick exactly one.
 - why_stuck: asks WHY they are stuck in general, or what is holding them back. Saying they are stuck or lost on a topic is a report; asking what comes after a topic is next.
 - explain: asks for a topic to be explained or taught, or asks what something is or how it works.
 - app_help: asks how Trellis itself works (the map, faded or dashed topics, big topics, goals, prompts, data, theme, what Trellis can do).
+- needs: asks what a topic needs first, whether they are ready for it, how far they are from it, which topics to do to reach or practise something, whether one topic is needed for another, or which of two to learn first. "Which topics need to be done for X" is needs, not a report.
+- after: asks what comes after a topic, or what it unlocks or leads to.
+- coverage: asks whether something is on their map, covered, part of their goal, where it is, what is inside a big topic, or how hard or how long a topic is.
 - other: anything else.
 
 topicIds: the ids of the subtopics the message is about, copied exactly from the "-" lines of the topic list. Never invent an id. [] when it names none, or only says "it" or "this". If the message is about something that is not in the list (another technology, a misspelt name you can't match), topicIds is [] too: never the nearest topic.
@@ -134,6 +143,8 @@ experiences: what they said about how it went, one item per point.
 - line: the same point as one short, clean sentence in the student's voice, for a future study prompt. No advice.
 - [] when they gave no reason, or declined to say ("no", "nothing", "nothing to add", "skip", "not now").
 help: only for app_help: the key of the guide entry below that answers the question, or null if none does. null for every other path.
+query: for needs, after, coverage and explain: the student's own words for the thing they ask about, copied as typed ("Atlas Device Sync", "concurrency"), without the question words. Fill it even when the thing is not in the topic list: that is how Trellis tells them it isn't on their map. null for every other path.
+For "do I need X for Y" or "X or Y first", topicIds is [X, Y] in the order they were said.
 
 Guide entries (key: what it says):
 ${guideLines.join("\n")}
@@ -211,7 +222,9 @@ export function checkReading(raw: unknown, said: string, subjectId: SubjectId): 
 
   const help = m.help !== null && (HELP_TOPICS as string[]).includes(m.help) ? (m.help as HelpTopic) : null;
 
-  return { path: m.path, topicIds, bigId, outcome: m.outcome, experiences, help, said };
+  const query = m.query?.trim().slice(0, QUERY_MAX) || null;
+
+  return { path: m.path, topicIds, bigId, outcome: m.outcome, experiences, help, query, said };
 }
 
 // ---------------------------------------------------------------- the call

@@ -46,6 +46,7 @@ const model = (over: Partial<Reading>): Reading => ({
   outcome: null,
   experiences: [],
   help: null,
+  query: null,
   said: "",
   ...over,
 });

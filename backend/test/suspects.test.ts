@@ -108,7 +108,7 @@ describe("the helper explains the new reasons", () => {
       selected: null,
       opened: [],
     });
-    const why = { path: "why_stuck" as const, topicIds: [], bigId: null, outcome: null, experiences: [], help: null, said: "" };
+    const why = { path: "why_stuck" as const, topicIds: [], bigId: null, outcome: null, experiences: [], help: null, query: null, said: "" };
 
     expect(replyFor(why, ctx([], [hardNote("rn-jsx-lists", "keys")])).text).toMatch(/may be Conditional rendering, lists .* you marked it done, but it was hard going\.$/);
     expect(replyFor(why, ctx([], [hardNote("rn-flatlist", "I used the array index as the key")])).text).toMatch(

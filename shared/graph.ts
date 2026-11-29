@@ -113,8 +113,30 @@ export const sortByRoute = (list: Topic[]) => [...list].sort(byRoute);
 export function requiredFor(goal: Goal): Set<string> {
   // "All of …": the whole subject, optional topics included (Goal.all says why).
   if (goal.all) return new Set(topics.filter((t) => t.subjectId === goal.subjectId).map((t) => t.id));
+  return closureOf(goal.targets);
+}
+
+/**
+ * Everything standing under one topic: what it needs, what that needs, and so on, as
+ * subtopics in route order. Not the topic itself.
+ *
+ * A subtopic also stands on what its big topic needs, because isReady() asks for that too:
+ * "Multi-document transactions" can't be next until Transactions' own prerequisites are
+ * solid. A big topic stands on its core subtopics as well, so "what do I need for
+ * Transactions?" includes what is inside it. Used by the helper's "what do I need for X?"
+ * (helper-guidance.md §3 A).
+ */
+export function prerequisitesOf(id: string): Topic[] {
+  const t = topicById.get(id);
+  if (!t) return [];
+  const all = closureOf(t.parentId ? [id, ...needsOf(t.parentId)] : [id]);
+  return sortByRoute([...all].map((x) => topicById.get(x)!).filter((x) => x.parentId && x.id !== id));
+}
+
+/** The topics a set of targets stands on: requiredFor()'s walk, for any starting point. */
+function closureOf(targets: string[]): Set<string> {
   const seen = new Set<string>();
-  const stack = [...goal.targets];
+  const stack = [...targets];
   while (stack.length) {
     const id = stack.pop()!;
     if (seen.has(id)) continue;
