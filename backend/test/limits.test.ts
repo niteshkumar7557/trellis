@@ -97,8 +97,8 @@ describe("usageOf", () => {
 
 describe("pricing one call", () => {
   it("prices tokens with the configured rates, rounded to the column's 6 places", () => {
-    // 1,700 in at $1.03/M and 120 out at $3.30/M (Sydney): about a fifth of a cent.
-    expect(costUsd(1700, 120)).toBe(0.002147);
+    // 1,700 in at $0.515/M and 120 out at $1.545/M (Mistral Large 3, Sydney): about a tenth of a cent.
+    expect(costUsd(1700, 120)).toBe(0.001061);
     expect(costUsd(0, 0)).toBe(0);
   });
 

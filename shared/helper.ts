@@ -5,7 +5,7 @@
 //   - it asks one question about how it went, then proposes
 //   - it never explains a topic; it hands back a prompt
 // Reading a message (which topic, how it went) is separate from replying to it; see
-// "the Reading" below. The backend reads typed messages with GLM 5 when it can (M5) and
+// "the Reading" below. The backend reads typed messages with a model on Bedrock when it can (M5) and
 // with readByRules() otherwise; the replies always come from replyFor().
 
 import { bigOf, goalsOf, isBig, kids, subjectById, subjects, topicById } from "./data";
@@ -69,7 +69,7 @@ const QUESTION: Record<"stuck" | "partly" | "got" | "unstuck", { text: string; k
 //
 //   1. READ it into a Reading: which path, which topics, how it went, what they said.
 //      readByRules() does it with keywords. The backend's model reader (M5) fills the
-//      same shape from a GLM 5 call, and falls back to readByRules() when that fails.
+//      same shape from a model call, and falls back to readByRules() when that fails.
 //   2. REPLY with replyFor(reading, ctx). Everything that decides what the student is
 //      told (next topic, skip or not, suspects) happens here, from shared/graph.ts.
 //
@@ -148,7 +148,7 @@ const PLAN = /\bwhat (else )?(can|could|should) i skip\b|\bwhich (topics )?can i
 const PLAN_TIME = /\b(what|wat|should|plan|spend|free|get through|fit)\b|\?/i;
 
 // "Do I need X for Y?", "should I learn X or Y first?": two topics to compare.
-const PAIR = [/\bdo i need (.+?) (?:for|before) (.+)/i, /\bis (.+?) needed (?:for|before) (.+)/i, /\b(?:learn|do|study|start with) (.+?) or (.+?) first\b/i];
+const PAIR = [/\bdo i need (.+?) (?:for|before) (.+)/i, /\bis (.+?) (?:needed|required) (?:for|before) (.+)/i, /\b(?:learn|do|study|start with) (.+?) or (.+?) first\b/i];
 
 const reading = (path: ReadingPath, said: string, over: Partial<Reading> = {}): Reading => ({
   path,
@@ -631,10 +631,17 @@ const LIST_MAX = 10;
 
 /** needs / after / coverage: find the topic (or say it isn't there), then answer. */
 function aboutTheMap(r: Reading, ctx: HelperContext): Reply {
-  // "Do I need X for Y?": two topics, compared by their links.
-  if (r.path === "needs" && r.topicIds.length >= 2) return pairAnswer(r.topicIds[0], r.topicIds[1], r.said, ctx);
+  // "Do I need X for Y?": two topics, compared by their links. Only when the words ask for a
+  // comparison: GLM 5 also lists several ids for one thing ("what's in the way of change
+  // streams?" came back as Watching changes and Resuming), and comparing those answered a
+  // question nobody asked (live run, 30 Nov 2026).
+  const asksPair = PAIR.some((re) => re.test(r.said));
+  if (r.path === "needs" && r.topicIds.length >= 2 && asksPair) return pairAnswer(r.topicIds[0], r.topicIds[1], r.said, ctx);
 
-  let id: string | null = r.topicIds[0] ?? r.bigId;
+  // Several subtopics of ONE big topic, not compared: the student meant the big topic.
+  const bigs = new Set(r.topicIds.map((x) => bigOf(x)));
+  const oneBig = r.topicIds.length >= 2 && bigs.size === 1 ? [...bigs][0] : null;
+  let id: string | null = oneBig ?? r.topicIds[0] ?? r.bigId;
   const query = r.query ?? (r.said ? queryIn(r.said, ctx.subjectId) : null);
   // A model reading with no id but the student's words: match them ourselves. The model is
   // told never to give the nearest topic, so an empty list may still be a real name it
@@ -918,7 +925,7 @@ export function planFor(budget: number, goal: Goal, statuses: Map<string, Status
 // ---------------------------------------------------------------- how Trellis works
 // The real helper gets this as a short guide in its instructions, so it never invents features.
 
-// Keyed, so a Reading can name the entry (GLM 5 picks one of these keys; the rules match `when`).
+// Keyed, so a Reading can name the entry (the model picks one of these keys; the rules match `when`).
 // Checked in this order: the first match wins. Whole words (\b), or "blocked" matches
 // "locked" and a check-in about a blocked thread gets the big-topics text (QA H8).
 const GUIDE = {
@@ -934,7 +941,7 @@ const GUIDE = {
 
 export type HelpTopic = keyof typeof GUIDE;
 export const HELP_TOPICS = Object.keys(GUIDE) as HelpTopic[];
-/** What a guide entry says. The model reader lists these, so GLM 5 can pick the key that answers. */
+/** What a guide entry says. The model reader lists these, so the model can pick the key that answers. */
 export const helpText = (key: HelpTopic): string => GUIDE[key].say;
 
 function helpTopicIn(text: string): HelpTopic | null {
@@ -956,7 +963,7 @@ export function skipsModel(text: string, ctx: HelperContext): boolean {
 /**
  * The question the helper just asked and is waiting on, if any: the helper message before
  * the student's latest one (or the latest message, when the student hasn't answered yet).
- * The model reader shows it to GLM 5.
+ * The model reader shows it to the model.
  */
 export function pendingQuestion(ctx: HelperContext): ChatMessage["asks"] | null {
   const msgs = ctx.messages;

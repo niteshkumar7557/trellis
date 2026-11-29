@@ -247,7 +247,7 @@ shared/                    the domain code; the backend runs the same files (imp
   graph.ts                 all derived logic (§6)
   prompt.ts                the three-part prompt builder (§8)
   parse.ts                 keyword reader: topic, outcome, reason, kind, tidy
-  helper.ts                the helper's rules: readByRules, replyFor, afterSave (§8; the backend adds GLM 5 as a reader)
+  helper.ts                the helper's rules: readByRules, replyFor, afterSave (§8; the backend adds a model on Bedrock as a reader)
 ```
 
 `shared/` sits outside `frontend/`. The frontend reaches it through the `@shared/*` path in
@@ -432,7 +432,7 @@ root (`frontend/Dockerfile`, `frontend/Dockerfile.dockerignore`), so it can copy
 
 - **The stand-in for the AI.** `respond(input, ctx)` routes by patterns (questions about
   the map, explain, app guide, why stuck, skip, a report with an outcome, next) and reads with `parse.ts`. On the
-  backend, one GLM 5 call (Amazon Bedrock) reads each typed message instead, and these
+  backend, one Mistral Large 3 call (Amazon Bedrock) reads each typed message instead, and these
   rules are its fallback (backend-design.md §5). `afterSave()` writes the follow-up.
 - **The flow:** a report gets **one question** first ("What's confusing about it?" / "What's
   still unclear?" / "What felt easy, and was anything hard?" / "What made it click?"); done

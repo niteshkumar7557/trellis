@@ -8,8 +8,8 @@ Read it with `docs/design.md` (the product, the source of truth), `docs/aws.md` 
 runs) and `docs/frontend.md` (the screens and the data contract).
 
 **Status (21 Nov 2026):** every task in §10 is done, on `main` and live (production runs
-the merge of `chore/drop-graph-database`, released 21 Nov 2026); nothing is pending (§11). **The helper reads typed messages with GLM 5 on
-Bedrock in Sydney**, tried against the real service (§5 "The first real call"). **Trellis
+the merge of `chore/drop-graph-database`, released 21 Nov 2026); nothing is pending (§11). **The helper reads typed messages with Mistral Large 3
+(GLM 5 until 30 Nov 2026) on Bedrock in Sydney**, tried against the real service (§5 "The first real call"). **Trellis
 is live at https://trellis.niteshkumar.xyz** (since 14 Nov 2026). Everything runs in
 Sydney (the free plan allows EC2 nowhere else, `docs/aws.md` §3) behind CloudFront, which
 serves the pages from New Delhi (§4). A release is `./deploy/release.sh` (`docs/aws.md` §6).
@@ -118,7 +118,7 @@ adding subjects.
             └┬────┬────┬─┘ └────────────┘
              │         │
      ┌───────▼┐      ┌─▼────────────────────────┐
-     │Postgres│      │ Amazon Bedrock (GLM 5)   │
+     │Postgres│      │ Amazon Bedrock (Mistral) │
      │ record │      │ called by the API only   │
      └────────┘      └──────────────────────────┘
 
@@ -204,7 +204,8 @@ it (the frontend and `shared/graph.ts` always read the files).
 
 ### The AI
 
-One model, **GLM 5 on Amazon Bedrock** (model id `zai.glm-5`, region `ap-southeast-2`, Sydney). It is
+One model, **Mistral Large 3 on Amazon Bedrock** (model id `mistral.mistral-large-3-675b-instruct`,
+region `ap-southeast-2`, Sydney; GLM 5, `zai.glm-5`, until 30 Nov 2026). It is
 called once per typed helper message and nowhere else. Details in §5.
 
 ## 3. Data model (Postgres)
@@ -748,7 +749,7 @@ POST /api/helper/:subject/messages
   3. load the student's record → derive statuses, next, required, revealed  (shared/graph.ts)
   4. READ the message into a small typed object, the Reading:
         a tap ({pick})            → no reading needed; our code knows what was tapped
-        typed text, AI available  → one GLM 5 call, reserved in ai_calls first
+        typed text, AI available  → one model call, reserved in ai_calls first
         the call fails, times out, returns something invalid,
         or a spending limit is reached (this account's day or week,
         the site's day)           → the rule-based reader (shared/parse.ts)
@@ -819,7 +820,8 @@ Reading, check the Reply.
 
 ### The model call
 
-- **Model:** GLM 5, id `zai.glm-5`, through the Bedrock **Converse** API, in
+- **Model:** Mistral Large 3, id `mistral.mistral-large-3-675b-instruct` (GLM 5, `zai.glm-5`,
+  until 30 Nov 2026; why in `design.md` §16 and `config/index.ts`), through the Bedrock **Converse** API, in
   `ap-southeast-2` (Sydney, the owner's call on 14 Nov 2026: close to the hosting;
   `docs/aws.md` §5).
 - **Output:** structured output with a JSON schema for the Reading:
@@ -1161,8 +1163,8 @@ start and **throws on a missing or bad value**.
 | `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_DAYS` | `15m`, `60` | |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Google sign-in is off when they are empty |
 | `AI_PROVIDER` | `bedrock` or `off` | `off` in development and tests: the rules read everything, and no AWS is needed |
-| `BEDROCK_REGION`, `READER_MODEL` | `ap-southeast-2`, `zai.glm-5` | |
-| `READER_PRICE_IN_PER_M`, `READER_PRICE_OUT_PER_M` | `1.03`, `3.30` | Dollars per million tokens, for `cost_usd` (Sydney's prices; change them with the region) |
+| `BEDROCK_REGION`, `READER_MODEL` | `ap-southeast-2`, `mistral.mistral-large-3-675b-instruct` | The server's IAM role must allow the model (aws.md §6) |
+| `READER_PRICE_IN_PER_M`, `READER_PRICE_OUT_PER_M` | `0.515`, `1.545` (Mistral Large 3) | Dollars per million tokens, for `cost_usd` (Sydney's prices; change them with the region) |
 | `AI_TIMEOUT_MS` | `6000` | |
 | `AI_DAILY_BUDGET_USD` | `0.50` | The whole site's AI spend per day: the limit that caps the bill (§5 "Cost limits") |
 | `AI_USER_DAILY_USD`, `AI_USER_WEEKLY_USD` | `0.06`, `0.25` | One account's AI spend per day and per week. Zero means "no AI calls"; a negative number stops the server at boot |

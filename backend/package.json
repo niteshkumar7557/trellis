@@ -17,7 +17,8 @@
     "db-init": "npm run db:migrate:dev && npm run db:seed:dev",
     "reset-link": "tsx src/db/reset-link.ts",
     "ai:spend": "tsx src/db/ai-spend.ts",
-    "subject": "tsx tools/subject.ts"
+    "subject": "tsx tools/subject.ts",
+    "ai:eval": "tsx tools/eval-reader.ts"
   },
   "keywords": [],
   "author": "",

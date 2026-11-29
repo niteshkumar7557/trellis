@@ -98,18 +98,26 @@ const config = {
     client_secret: str("GOOGLE_CLIENT_SECRET", ""), // a secret: from .env only
   },
 
-  // The helper's AI: GLM 5 on Amazon Bedrock (milestone M5). "off" means the rule-based
+  // The helper's AI: Mistral Large 3 on Amazon Bedrock (milestone M5; GLM 5 until 30 Nov
+  // 2026). "off" means the rule-based
   // reader reads every message and no AWS is needed, which is right for development and
   // tests. AWS credentials are never read here: the SDK finds them itself (§5).
   ai: {
     provider: oneOf("AI_PROVIDER", ["bedrock", "off"] as const, "off"),
-    // Sydney, on the owner's call (14 Nov 2026): close to where the site is hosted. GLM 5
-    // runs in Mumbai too, but Bedrock follows the server.
+    // Sydney, on the owner's call (14 Nov 2026): close to where the site is hosted, and
+    // Bedrock follows the server.
     region: str("BEDROCK_REGION", "ap-southeast-2"),
-    reader_model: str("READER_MODEL", "zai.glm-5"),
-    // GLM 5 in Sydney, standard tier (AWS Price List, 14 Nov 2026). Dollars per million.
-    price_in_per_m: num("READER_PRICE_IN_PER_M", 1.03),
-    price_out_per_m: num("READER_PRICE_OUT_PER_M", 3.3),
+    // Mistral Large 3, the owner's choice on 30 Nov 2026 "due to its results and cost": on
+    // the 72 phrasings of `npm run ai:eval` it read 70 right (GLM 5: 67), never sent an
+    // unusable reply, answered in 2.6 s median and 3.5 s at worst (GLM 5: 3.7 and 11), and
+    // costs about $0.0016 a message (GLM 5: $0.003). Tried against it: DeepSeek V3.2 (69,
+    // $0.0020) and Qwen3 235B (62, with 8 unusable replies). The server's IAM role must
+    // allow the model named here (aws.md §6), or every call fails and the rules answer.
+    reader_model: str("READER_MODEL", "mistral.mistral-large-3-675b-instruct"),
+    // Mistral Large 3 in Sydney, standard tier (AWS Price List, 30 Nov 2026). Dollars per
+    // million. Change these with the model: the spending limits are counted from them.
+    price_in_per_m: num("READER_PRICE_IN_PER_M", 0.515),
+    price_out_per_m: num("READER_PRICE_OUT_PER_M", 1.545),
     timeout_ms: num("AI_TIMEOUT_MS", 6000), // a slow answer is worse than a plain one
     // The spending limits, in dollars (backend-design.md §5 "Cost limits"). The site's
     // daily budget is the one that caps the bill: $0.50 a day is at most $15 a month.

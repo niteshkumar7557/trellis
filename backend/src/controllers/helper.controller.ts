@@ -5,7 +5,7 @@
 //
 // What a POST does:
 //   1. load the student's record and work out statuses   (shared/graph.ts)
-//   2. READ the message into a Reading                    (GLM 5, else the rules: also
+//   2. READ the message into a Reading                    (the model, else the rules: also
 //                                                           at a spending limit)
 //   3. REPLY with replyFor()                               (shared/helper.ts)
 //   4. store the student's message, the reply and any proposal, in ONE transaction
@@ -132,7 +132,7 @@ export async function postMessage(req: Request<{ subjectId: string }>, res: Resp
   const ctx = await loadContext(userId, subjectId, "text" in body ? (body.selected ?? null) : null);
 
   // A tap needs no reading: our own code knows what was tapped, so it never calls the
-  // model. Typed text goes to GLM 5 when the AI is on and no spending limit is reached
+  // model. Typed text goes to the model when the AI is on and no spending limit is reached
   // (this account's day or week, the site's day); if that gives nothing usable (null),
   // the rules read it, so the student always gets a reply.
   let reading: Reading;

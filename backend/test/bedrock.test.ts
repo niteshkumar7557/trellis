@@ -58,7 +58,7 @@ describe("callForJson", () => {
 
     const [command, options] = send.mock.calls[0]!;
     const input = (command as { input: Record<string, any> }).input;
-    expect(input.modelId).toBe("zai.glm-5");
+    expect(input.modelId).toBe("mistral.mistral-large-3-675b-instruct");
     expect(input.system).toEqual([{ text: "Read it." }]);
     expect(input.messages).toEqual([{ role: "user", content: [{ text: "finished State" }] }]);
     expect(input.inferenceConfig).toEqual({ maxTokens: 300, temperature: 0 });
@@ -74,7 +74,7 @@ describe("callForJson", () => {
     await callForJson(call());
 
     expect(reserveAiCall).toHaveBeenCalledWith(
-      { userId: 7, model: "zai.glm-5", purpose: "read", reservedUsd: RESERVED },
+      { userId: 7, model: "mistral.mistral-large-3-675b-instruct", purpose: "read", reservedUsd: RESERVED },
       // The limits from the config's defaults.
       { siteDailyUsd: 0.5, userDailyUsd: 0.06, userWeeklyUsd: 0.25 },
     );

@@ -15,7 +15,7 @@ disagrees with it, fix one of them the same day.
 - The stuck guess now also suspects topics you marked done (§8).
 - Prompts carry what worked on the topics underneath, and a hard note stays until the topic
   is done instead of being counted (§9).
-- The AI is one model, **GLM 5 on Amazon Bedrock**. Jev, DeepSeek and OpenRouter are gone (§12).
+- The AI is one model on Amazon Bedrock: **Mistral Large 3** since 30 Nov 2026 (GLM 5 in v7). Jev and OpenRouter are gone (§12).
 - Sign-in with Google is in v1. A forgotten password is reset by the admin (§5, §14).
 - The privacy promise is reworded to match what the system really does (§11).
 - Trellis is hosted on AWS (§13; the details are in `docs/aws.md`).
@@ -432,13 +432,14 @@ The map remembers where they were, so they do not have to.
 | Before launch, by us | Drafting summaries, mistakes and links for the topic lists; for new subjects, the whole curriculum, reviewed by a panel of AI reviewers (docs/subject-blueprint.md) | A person checks every one |
 | The helper | Reading what you type: which topic, how it went, your answer as a clean line | Nothing is saved until you confirm, and you can change it first; Undo after; the topic buttons work without AI |
 
-**One model, one call.** The model is **GLM 5** (by Z.AI), used through **Amazon Bedrock**
-in the Sydney region, beside the server.
+**One model, one call.** The model is **Mistral Large 3** (by Mistral AI), used through
+**Amazon Bedrock** in the Sydney region, beside the server. It was GLM 5 until 30 Nov 2026,
+when the owner switched on measured results and cost (§16).
 
 | What you do | Who handles it |
 |---|---|
 | Tap a button (Got it, Partly, Stuck, a choice card), or decline the helper's question ("Nothing to add") | Our code. No model is called |
-| Type a message | One GLM 5 call reads it and returns a small typed answer: what kind of message it is (a report, an answer, or one of the questions about the map in §7), which topic, how it went, a clean line, and for a question the student's own words for the thing asked about. Our code then decides the reply |
+| Type a message | One model call reads it and returns a small typed answer: what kind of message it is (a report, an answer, or one of the questions about the map in §7), which topic, how it went, a clean line, and for a question the student's own words for the thing asked about. Our code then decides the reply |
 | The model is slow or fails, or an AI limit is reached (yours for the day or the week, or the whole site's for the day) | Our rule-based reader (`shared/helper.ts`, `shared/parse.ts`) reads the message instead: "basic mode". The helper keeps working, just less cleverly, and says so |
 
 **The AI never decides.** Statuses, the next topic, skip or not, why you are stuck, what a
@@ -469,7 +470,7 @@ itself (`docs/aws.md`; the numbers and how they are counted are in
 | Backend | Node.js, Express, TypeScript |
 | Graph | **The reviewed files in `shared/data`**: topics, links and goals. Both apps read them; the API holds them in memory (backend-design.md §2) |
 | Accounts and history | **Postgres**: users, sign-in, goals, claims, check-ins, experiences, prompts taken and helper conversations |
-| AI | **GLM 5 on Amazon Bedrock**, one call per typed helper message (§12) |
+| AI | **Mistral Large 3 on Amazon Bedrock**, one call per typed helper message (§12) |
 | Hosting | **AWS**, Sydney: one small EC2 server running Docker Compose behind CloudFront (pages cached in India), backups in S3, DNS in Route 53 (`docs/aws.md`) |
 
 ---
@@ -598,6 +599,7 @@ Each row is a choice we made, what else we could have done, and why we did not.
 | AI only reads helper messages | AI decides statuses, next topic or the stuck cause | Those must be explainable and the same every time |
 | One model call per typed message (v7) | Jev routes, then DeepSeek reads | Two calls in a row could take up to 16 seconds and made the helper clever on some messages and not others. The saving was a fraction of a cent per message |
 | GLM 5 on Amazon Bedrock (v7) | DeepSeek through OpenRouter | No second bill and no second company: it runs inside the AWS account, on the free-plan credits (in Mumbai at first; moved to Sydney on 14 Nov, next row). Bedrock does not train on or share the messages |
+| Mistral Large 3 replaces GLM 5 (owner, 30 Nov 2026: "due to its results and cost") | Keep GLM 5; DeepSeek V3.2; Qwen3 235B; a cheaper small model | On the same 72 phrasings (`npm run ai:eval`), Mistral Large 3 read 70 right with no unusable reply and at most 3.5 s, for about $0.0016 a message; GLM 5 read 67 for $0.003, DeepSeek V3.2 69 for $0.0020, Qwen3 235B 62 with 8 unusable replies. The cheaper per-message price gives each student about 37 AI-read messages a day instead of 20, inside the same allowance. Claude and GPT-5/6 models can't be called on this free-plan account |
 | Bedrock in Sydney, `ap-southeast-2` (14 Nov 2026) | Mumbai, beside the users | The owner's call: close to the hosting. GLM 5 runs in both; Sydney is also a little cheaper. Costs about 0.2 seconds more per message from India |
 | Rules as the fallback, not the first step (v7) | Rules first, model only when unsure | One path for all typed text keeps behaviour consistent and is easier to debug |
 | Daily limits on AI use (v7) | Per-minute limit only | On the free plan, spent credits close the account. A cost limit is an uptime limit |
