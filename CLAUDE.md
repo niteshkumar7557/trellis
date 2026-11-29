@@ -49,7 +49,8 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
 
 ## Where things stand (21 Nov 2026)
 
-- **QA fixes (29 Nov 2026): on branch `fix/qa-2026-11-29`, not merged, not released.** From
+- **QA fixes (29 Nov 2026): merged into `main` with a merge commit (`d454224`), pushed and
+  released the same day.** From
   `team-tasks/qa-2026-11-29/REPORT.md` §6, one commit each, each confirmed by a failing test
   first: H1 (a 429 on refresh no longer shows the sample student; refresh limited per
   session), H2 to H5 (an answer stays on its topic; an off-map or misspelt topic asks
