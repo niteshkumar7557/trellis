@@ -131,6 +131,8 @@ export const sampleMessages: ChatMessage[] = [
       },
     }] },
   { id: "m05", subjectId: "react-native", at: "2026-10-30T22:06:41+05:30", role: "helper",
-    text: "Saved. You may be stuck because of State: FlatList needs it, and you said React basics was shaky. Here's a prompt that starts there.",
-    cards: [{ type: "prompt", topicId: "rn-state" }] },
+    // Must name the same suspect as the stuck rule (suspectsFor) for this record, or the thread
+    // and FlatList's sheet disagree (QA 29 Nov 2026). backend/test/golden.test.ts checks it.
+    text: "Saved. You may be stuck because of Objects and arrays in state: FlatList needs it, and you said React basics was shaky. What you said points there too. Here's a prompt that starts there.",
+    cards: [{ type: "prompt", topicId: "rn-state-updates" }] },
 ];

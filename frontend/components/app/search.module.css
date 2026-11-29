@@ -26,6 +26,27 @@
 }
 .trigger svg { color: var(--muted); }
 
+/* On a phone the bar holds the menu, the page title, search and the theme: search becomes
+   a 32px icon in its own column. Pinned to column 2 it wrapped onto a hidden second row
+   (QA 29 Nov 2026). Its words are kept for screen readers, only moved out of sight. */
+@media (max-width: 900px) {
+  .trigger {
+    grid-column: auto;
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .trigger > span:nth-child(2) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .trigger > span:nth-child(3) { display: none; }
+}
+
 .overlay {
   position: fixed;
   inset: 0;

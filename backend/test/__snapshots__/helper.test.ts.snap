@@ -68,12 +68,12 @@ exports[`respond(): the rule-based helper > I'm stuck 1`] = `
       "updates": [
         {
           "outcome": "stuck",
-          "topicId": "rn-state",
+          "topicId": "rn-state-updates",
         },
       ],
     },
   },
-  "text": "Sounds like you're stuck on State. What's confusing about it?",
+  "text": "Sounds like you're stuck on Objects and arrays in state. What's confusing about it?",
 }
 `;
 
@@ -354,11 +354,11 @@ exports[`respond(): the rule-based helper > explain 1`] = `
 {
   "cards": [
     {
-      "topicId": "rn-state",
+      "topicId": "rn-state-updates",
       "type": "prompt",
     },
   ],
-  "text": "I don't explain topics myself: your own AI is better at that. Here's a prompt for State, built from where you are.",
+  "text": "I don't explain topics myself: your own AI is better at that. Here's a prompt for Objects and arrays in state, built from where you are.",
 }
 `;
 
@@ -366,11 +366,11 @@ exports[`respond(): the rule-based helper > explain it 1`] = `
 {
   "cards": [
     {
-      "topicId": "rn-state",
+      "topicId": "rn-state-updates",
       "type": "prompt",
     },
   ],
-  "text": "I don't explain topics myself: your own AI is better at that. Here's a prompt for State, built from where you are.",
+  "text": "I don't explain topics myself: your own AI is better at that. Here's a prompt for Objects and arrays in state, built from where you are.",
 }
 `;
 
@@ -396,12 +396,12 @@ exports[`respond(): the rule-based helper > finished it 1`] = `
       "updates": [
         {
           "outcome": "got",
-          "topicId": "rn-state",
+          "topicId": "rn-state-updates",
         },
       ],
     },
   },
-  "text": "Nice, State done. What felt easy, and was anything hard?",
+  "text": "Nice, Objects and arrays in state done. What felt easy, and was anything hard?",
 }
 `;
 

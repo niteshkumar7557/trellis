@@ -94,7 +94,7 @@ export function Chat({ helper, onOpen }: { helper: Helper; onOpen: (id: string) 
             <li className={styles.item}>
               <Entry role="helper" at={null}>
                 <p className={styles.text}>{helper.hello.text}</p>
-                <Cards cards={helper.hello.cards} message={null} helper={helper} onOpen={onOpen} />
+                <Cards cards={helper.hello.cards} message={null} helper={helper} onOpen={onOpen} latest />
                 <Suggestions helper={helper} />
               </Entry>
             </li>
@@ -107,7 +107,7 @@ export function Chat({ helper, onOpen }: { helper: Helper; onOpen: (id: string) 
                 {newDay && <p className={styles.day}>{shortDate(m.at)}</p>}
                 <Entry role={m.role} at={m.at}>
                   <p className={styles.text}>{m.text}</p>
-                  <Cards cards={m.cards} message={m} helper={helper} onOpen={onOpen} />
+                  <Cards cards={m.cards} message={m} helper={helper} onOpen={onOpen} latest={i === helper.messages.length - 1} />
                   {i === helper.messages.length - 1 && m.role === "helper" && <Suggestions helper={helper} />}
                 </Entry>
               </li>
@@ -191,7 +191,12 @@ function Entry({ role, at, children }: { role: ChatMessage["role"]; at: string |
   );
 }
 
-function Cards({ cards, message, helper, onOpen }: { cards?: Card[]; message: ChatMessage | null; helper: Helper; onOpen: (id: string) => void }) {
+/**
+ * A message's cards. `latest`: this is the newest helper message. Choice buttons work only
+ * there: an old one tapped hours later restarted a flow the conversation had moved past
+ * (QA 29 Nov 2026). They stay visible, disabled, so the history still reads.
+ */
+function Cards({ cards, message, helper, onOpen, latest }: { cards?: Card[]; message: ChatMessage | null; helper: Helper; onOpen: (id: string) => void; latest: boolean }) {
   if (!cards?.length) return null;
   return (
     <div className={styles.cards}>
@@ -202,7 +207,7 @@ function Cards({ cards, message, helper, onOpen }: { cards?: Card[]; message: Ch
           return (
             <div key={i} className={styles.choices}>
               {c.options.map((o) => (
-                <button key={o.label} type="button" className={ui.btn} disabled={helper.thinking} onClick={() => helper.pick(o.outcome ?? c.outcome, o.topicIds, o.outcome ? `${o.label}: ${topicById.get(o.topicIds[0])?.name}` : o.label)}>
+                <button key={o.label} type="button" className={ui.btn} disabled={helper.thinking || !latest} onClick={() => helper.pick(o.outcome ?? c.outcome, o.topicIds, o.outcome ? `${o.label}: ${topicById.get(o.topicIds[0])?.name}` : o.label)}>
                   {o.label}
                 </button>
               ))}

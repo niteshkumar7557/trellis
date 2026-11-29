@@ -32,6 +32,24 @@
 
 	encode zstd gzip
 
+	# Security headers for the pages (QA 29 Nov 2026: /api had them from helmet, the HTML
+	# pages had none, so Settings could be framed by another site). "?" sets a header only
+	# when the response hasn't one, so the API keeps helmet's stricter values.
+	#   HSTS: browsers use HTTPS for a year without trying HTTP first. No `preload`: that
+	#     list is hard to leave, and the parent domain isn't ours to commit.
+	#   frame-ancestors / X-Frame-Options: no other site can put Trellis in a frame
+	#     (clickjacking). The Mac app loads the site in its own window, not a frame.
+	#   A full Content-Security-Policy is left out: the theme script runs inline before
+	#     paint, so a strict script policy needs a nonce from Next first (backend-design.md
+	#     §12 lists it).
+	header {
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Frame-Options "DENY"
+		?Content-Security-Policy "frame-ancestors 'none'"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
 	# `route` runs these in the order written. (Outside a route Caddy sorts directives by
 	# its own fixed order, where `handle` comes before `respond`, and the check above was
 	# silently skipped: found by running this stack locally.) reverse_proxy answers the

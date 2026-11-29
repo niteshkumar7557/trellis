@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { StatusMark } from "@/components/ui/Status";
 import ui from "@/components/ui/ui.module.css";
@@ -22,10 +22,23 @@ const CHOICES: { kind: ClaimKind; label: string; key: string }[] = [
 // /start/sort deals one card per big topic on the goal's route. /start/sort?only=unsorted
 // (linked from the map after a goal change) deals only the ones never sorted, so changing
 // goal doesn't mean sorting everything again.
-export default function SortPage({ searchParams }: { searchParams: Promise<{ only?: string }> }) {
+//
+// `only` is read in the BROWSER (useSearchParams): CloudFront sends only `_rsc` on to the
+// server (docs/aws.md §4), so the server's searchParams never had it and every "Sort them"
+// dealt the whole deck again (QA 29 Nov 2026). Suspense is what Next needs around
+// useSearchParams on a page it renders ahead of time.
+export default function SortPage() {
+  return (
+    <Suspense fallback={<div aria-busy="true" aria-label="Loading" />}>
+      <Sort />
+    </Suspense>
+  );
+}
+
+function Sort() {
   const router = useRouter();
-  const onlyUnsorted = use(searchParams).only === "unsorted";
-  const { goal, statuses, claims, dispatch, act } = useStore();
+  const onlyUnsorted = useSearchParams().get("only") === "unsorted";
+  const { goal, statuses, claims, mode, dispatch, act } = useStore();
   // One-tap answers ("I already know React"), offered before the first card. Not on the
   // "only unsorted" pass: a student who changed goal has already answered them once.
   const shortcuts = goal && !onlyUnsorted ? shortcutsOf(goal.subjectId) : [];
@@ -45,9 +58,11 @@ export default function SortPage({ searchParams }: { searchParams: Promise<{ onl
     // One card per big topic on the route. Its subtopics inherit the answer.
     return summarise(goal, statuses).areas.filter((t) => !known.has(t.id));
     // The deck is dealt once per goal (and again only when a shortcut is toggled, which can
-    // happen before the first answer only): answering cards must not reshuffle it.
+    // happen before the first answer only): answering cards must not reshuffle it. Also
+    // once the record has loaded (`mode`): while loading, the store holds the sample
+    // student, who has sorted everything, so "only unsorted" dealt nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goal?.id, onlyUnsorted, known]);
+  }, [goal?.id, onlyUnsorted, known, mode]);
   const [answers, setAnswers] = useState<ClaimKind[]>([]);
   const card = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -99,6 +114,10 @@ export default function SortPage({ searchParams }: { searchParams: Promise<{ onl
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [choose]);
+
+  // The deck is dealt once, so deal it from the real record: while the store is still
+  // finding out who this is, claims are empty and every area would look unsorted.
+  if (mode === "loading") return <div aria-busy="true" aria-label="Loading" />;
 
   if (!goal) {
     return (

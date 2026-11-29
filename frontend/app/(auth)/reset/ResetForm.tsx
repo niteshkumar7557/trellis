@@ -5,12 +5,15 @@
 // works.
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import ui from "@/components/ui/ui.module.css";
 import { ApiError, api } from "@/lib/api";
 import styles from "../auth.module.css";
 
-export function ResetForm({ token }: { token: string }) {
+export function ResetForm() {
+  // From the address bar, in the browser: page.tsx says why not on the server.
+  const token = useSearchParams().get("token") ?? "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);

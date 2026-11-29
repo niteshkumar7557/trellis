@@ -97,6 +97,8 @@ export interface Reading {
 const EXPLAIN = /^(please )?(explain|teach me|tell me about|what('?s| is| are)|how (does|do|to|can)|why (does|do|is))\b|\bexplain\b/i;
 const NEXT = /(what('?s| is)? next|now what|what (should|do|can) i (do|study|learn|start)|where (do|should) i (start|go)|what to (do|study)|next (step|topic))/i;
 const SKIP = /\b(skip|skippable|ignore|leave out|need to (learn|know|do))\b/i;
+// The words of asking for an explanation, taken out before looking for what it names.
+const ASKING = /\b(please|pls|explain|teach|tell|me|about|what|whats|what's|is|are|was|how|does|do|to|can|could|you|why|work|works|mean|means|again)\b/gi;
 const WHY_STUCK = /(why (am i|i'?m) stuck|what'?s (wrong|holding me back|in the way)|why can'?t i (get|understand))/i;
 
 const reading = (path: ReadingPath, said: string, over: Partial<Reading> = {}): Reading => ({
@@ -138,7 +140,15 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
   if (faq && !(outcome && found.topicId)) return reading("app_help", text, { help: faq });
 
   if (WHY_STUCK.test(text)) return reading("why_stuck", text);
-  if (SKIP.test(text)) return reading("skip", text, { topicIds: named, bigId: found.bigId });
+  if (SKIP.test(text)) {
+    // Find the topic without the skip words: "skip" is a keyword of "Sort, limit and skip",
+    // so "Can I skip replica sets?" used to answer about sorting (QA 29 Nov 2026). And a big
+    // topic named alone ("can I skip Pub/Sub?") is asked about as the big topic, not as its
+    // first subtopic.
+    const about = findTopic(text.replace(new RegExp(SKIP.source, "gi"), " "), ctx.subjectId);
+    const vague = about.bigId !== null && !about.named;
+    return reading("skip", text, { topicIds: about.topicId && !vague ? [about.topicId] : [], bigId: about.bigId });
+  }
 
   if (outcome) {
     // A big topic's name without a subtopic's ("finished lists") means "some of these":
@@ -184,7 +194,10 @@ export function replyFor(r: Reading, ctx: HelperContext): Reply {
       return answer(r.experiences, pending);
     }
     case "explain": {
-      const id = r.topicIds[0] ?? (r.bigId ? null : contextTopic(ctx));
+      // "explain it" means the open topic; "explain hooks" names something, and when that
+      // matches no topic it gets "Which topic?", not the open topic's prompt (QA §3).
+      const namesOther = r.said !== "" && namedWords(r.said.replace(ASKING, " ")).length > 0;
+      const id = r.topicIds[0] ?? (r.bigId || namesOther ? null : contextTopic(ctx));
       if (id) {
         return {
           text: `I don't explain topics myself: your own AI is better at that. Here's a prompt for ${topicById.get(id)!.name}, built from where you are.`,
@@ -247,7 +260,10 @@ export function replyFor(r: Reading, ctx: HelperContext): Reply {
           ],
         };
       }
-      return { text: CAPABILITIES };
+      // The model may call "delete my account" "other"; the guide still answers it, so the
+      // AI reader is never worse than the rules here (QA §3).
+      const faq = r.said ? helpTopicIn(r.said) : null;
+      return { text: faq ? GUIDE[faq].say : CAPABILITIES };
     }
   }
 }
@@ -481,7 +497,7 @@ const GUIDE = {
   big_topics: { when: /\b(big topics?|closed|locked|hidden|opens?|reveal(s|ed)?|look inside)\b/i, say: "Your map starts with big topics. Each one opens into its smaller topics when you reach it: when the next topic is inside, when you tell me about one of them, or when you press Look inside now." },
   goal: { when: /(change|switch).*(goal)|goal.*(change|switch)/i, say: "Use the goal menu next to the subject name at the top of the map. Your progress stays; only what counts as skippable changes." },
   prompts: { when: /(prompt).*(work|made|built|come from)|how.*prompt/i, say: "Each prompt is put together from three things: the topics you know around it, what you've told me about how things went, and fixed instructions for your AI. No AI writes it." },
-  data: { when: /(delete|erase|remove).*(data|everything|account)|\bexport\b/i, say: "Settings has Export and Delete everything. Single check-ins and notes can be changed or deleted on the Check-ins page." },
+  data: { when: /\b(delete|erase|remove|reset|wipe|clear)\b.*\b(data|everything|account|progress|map|record)\b|\bexport\b/i, say: "Settings has Export and Delete everything. Single check-ins and notes can be changed or deleted on the Check-ins page." },
   theme: { when: /(dark|light) (mode|theme)|theme/i, say: "The theme follows your system. You can pick light or dark in Settings, or with the button at the top right." },
   what_you_do: { when: /(what can you do|help me|how do i use|what do you do)/i, say: "Tell me what you studied and how it went, and I'll update your map once you confirm. I can also tell you what's next, whether you can skip something, why you might be stuck, and give you a prompt for any topic." },
 } satisfies Record<string, { when: RegExp; say: string }>;

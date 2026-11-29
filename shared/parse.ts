@@ -13,10 +13,18 @@ const STUCK = /(stuck|didn'?t get|don'?t get|do not get|no idea|lost me|confus|m
 const PARTLY = /(kind of|kinda|sort of|partly|partially|blurry|halfway|half way|not sure|mostly|bit unclear|still unclear|somewhat|some of it)/i;
 const GOT = /\b(finished|completed?|done( with)?|got it|got|learned|learnt|understood|figured (it )?out|makes sense|made sense|did|studied|covered|read|went through|nailed)\b/i;
 
-/** Whole-word match, so "res" does not fire inside "address". */
+/**
+ * Whole-word match, so "res" does not fire inside "address". A plural counts too ("hash
+ * slots" for "hash slot", "indexes" for "index", "queries" for "query"): keywords are
+ * written in the singular, and students write either (QA 29 Nov 2026: "explain how hash
+ * slots work" got a prompt for a different topic).
+ */
 export function mentions(line: string, keyword: string): boolean {
-  const escaped = keyword.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(` ${line.toLowerCase()} `);
+  const k = keyword.toLowerCase();
+  const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const forms = [`${escape(k)}(?:s|es)?`];
+  if (/[^aeiou]y$/.test(k)) forms.push(`${escape(k.slice(0, -1))}ies`);
+  return new RegExp(`(^|[^a-z0-9])(?:${forms.join("|")})($|[^a-z0-9])`).test(` ${line.toLowerCase()} `);
 }
 
 /** How it went, if the message says. Stuck wins over partly, partly over got. */

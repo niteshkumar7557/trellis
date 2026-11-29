@@ -27,6 +27,14 @@ aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS
 docker compose pull --quiet
 docker compose up -d --remove-orphans
 
+# 3b. Caddy reads its Caddyfile once. `up -d` restarts a container only when its image or
+#     settings change, not when the mounted Caddyfile does, so a Caddyfile change (the
+#     security headers of 29 Nov 2026) would never take effect. A reload applies it with
+#     no dropped connections; if the new file doesn't load, Caddy keeps the old one and
+#     this says so in the release output instead of failing the deploy.
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile \
+  || echo "Caddy kept its previous config: the new Caddyfile did not load. Run 'docker compose logs caddy'." >&2
+
 # 4. Wait for the API's health check. A deploy that never gets healthy says so loudly.
 for _ in $(seq 1 30); do
   status=$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q api)" 2>/dev/null || echo starting)
