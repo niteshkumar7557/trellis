@@ -11,12 +11,12 @@ import type { ExpoConfig } from "expo/config";
  * The version students see, and the one the update check compares with GitHub's latest
  * release (src/lib/updates.ts). Raise it for every release, together with VERSION_CODE.
  */
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 /**
  * Android's own whole-number version. A phone refuses to install an update whose
  * versionCode isn't higher than the installed one's, whatever VERSION says.
  */
-const VERSION_CODE = 1;
+const VERSION_CODE = 2;
 
 /** Leaf green, the brand colour (frontend/components/brand/brand.ts). */
 const LEAF = "#2b6a3f";
