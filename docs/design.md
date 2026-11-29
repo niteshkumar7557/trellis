@@ -301,14 +301,17 @@ up, because *"nothing re-renders"* is State's best-known trap.
 > shaky at signup. Try this first → *[prompt]*
 
 Always *"may be"*. It is a good guess, never a verdict. And if going back a step worked
-for you before, Trellis says so: *"Last time, going back to Components got you through
-Props."*
+for you before, here, Trellis says so: *"Last time, going back to Components got you
+through Props."* Only when that time is about this case (the same suspect, or a topic in
+the same big topic), never a win from another subject or an unrelated topic.
 
 If nothing underneath is suspected, Trellis says so honestly and gives a prompt for the
 same topic that tries a different way in.
 
-The stuck card also says whether the topic is one to push through (*"Don't skip this.
-Tuning FlatList builds on it."*) or one you can leave for now.
+The stuck card also says whether the topic is one to push through (*"As for FlatList:
+Don't skip this. Tuning FlatList builds on it."*) or one you can leave for now. It names
+the stuck topic and comes after the prompt line: straight after *"may be State"*, a bare
+*"Don't skip this"* read as if it were about State.
 
 This ranking is a fixed rule in the code, not an AI's opinion, so Trellis can always
 explain it (§11, promise 5).

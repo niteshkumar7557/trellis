@@ -8,7 +8,8 @@
 
 import { describe, expect, it } from "vitest";
 import { goalById } from "@shared/data";
-import { readByRules, replyFor, respond, skipsModel, type HelperContext, type Reading } from "@shared/helper";
+import { deriveStatuses, needsOf } from "@shared/graph";
+import { afterSave, readByRules, replyFor, respond, skipsModel, type HelperContext, type Reading } from "@shared/helper";
 import type { ChatMessage, Proposal, SubjectId } from "@shared/types";
 
 function ctx(subjectId: SubjectId, over: Partial<HelperContext> = {}): HelperContext {
@@ -144,5 +145,43 @@ describe("H8: a check-in that also asks a question gets a card, not the guide's 
     expect(r.path).not.toBe("app_help");
     const reply = replyFor(r, c);
     expect(reply.text).not.toMatch(/Your map starts with big topics/);
+  });
+});
+
+// §3 "Helper wording" (QA 29 Nov 2026): the reply after saving Stuck.
+describe("after saving Stuck", () => {
+  const at = (d: number) => `2026-11-${String(d).padStart(2, "0")}T10:00:00Z`;
+  const stuck = (topicId: string) => ({ updates: [{ topicId, outcome: "stuck" as const }], experiences: [], said: "" });
+
+  // A React Native unlock in the record: stuck on rn-flatlist, then its need done, then
+  // FlatList done. That is what "Last time, going back to X got you through FlatList" says.
+  const flatNeed = needsOf("rn-flatlist")[0]!;
+  const unlock = [
+    { id: "a", at: at(1), text: "", topicId: "rn-flatlist", outcome: "stuck" as const },
+    { id: "b", at: at(2), text: "", topicId: flatNeed, outcome: "got" as const },
+    { id: "c", at: at(3), text: "", topicId: "rn-flatlist", outcome: "got" as const },
+  ];
+
+  it("never tells a Redis student about a React Native unlock", () => {
+    const checkIns = [...unlock, { id: "d", at: at(4), text: "", topicId: "rd-expire", outcome: "stuck" as const }];
+    const c = ctx("redis", { checkIns, statuses: deriveStatuses([], checkIns) });
+    const reply = afterSave(stuck("rd-expire"), c, new Set());
+    expect(reply.text).toMatch(/may be stuck because of/);
+    expect(reply.text).not.toMatch(/Last time/);
+  });
+
+  it("never names an unlock from an unrelated topic in the same subject", () => {
+    const checkIns = [...unlock, { id: "d", at: at(4), text: "", topicId: "rn-params", outcome: "stuck" as const }];
+    const c = ctx("react-native", { checkIns, statuses: deriveStatuses([], checkIns) });
+    expect(afterSave(stuck("rn-params"), c, new Set()).text).not.toMatch(/Last time/);
+  });
+
+  it("says whether to push through the STUCK topic by name, not as if about the suspect", () => {
+    const checkIns = [{ id: "d", at: at(4), text: "", topicId: "rn-params", outcome: "stuck" as const }];
+    const c = ctx("react-native", { checkIns, statuses: deriveStatuses([], checkIns) });
+    const text = afterSave(stuck("rn-params"), c, new Set()).text;
+    // "…because of X: … Don't skip this." read as "don't skip X".
+    expect(text).not.toMatch(/(yet|shaky|too|going|it)\.\s+(Don't skip|You can skip|On your route)/);
+    expect(text).toMatch(/As for Route params: /);
   });
 });

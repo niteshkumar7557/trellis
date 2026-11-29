@@ -387,12 +387,19 @@ export function afterSave(proposal: Proposal, ctx: HelperContext, before: Set<st
     const s = suspectsFor(update.topicId, ctx.statuses, ctx.checkIns, ctx.experiences)[0];
     const topic = topicById.get(update.topicId)!;
     const keep = ctx.goal ? importanceOf(topic.id, ctx.goal, requiredFor(ctx.goal)) : null;
-    const unlock = pastUnlocks(ctx.checkIns, ctx.experiences).at(-1);
     if (s) {
+      // "Last time, going back to X got you through Y": only when it's about this case, the
+      // same suspect or the same big topic. Any unlock at all named FlatList in the Redis
+      // thread and under Route params (QA 29 Nov 2026).
+      const unlock = pastUnlocks(ctx.checkIns, ctx.experiences)
+        .filter((u) => u.via.id === s.topic.id || bigOf(u.stuckOn.id) === bigOf(topic.id))
+        .at(-1);
+      // The skip reason is about the STUCK topic, so it names it and comes after the
+      // suspect's sentences: straight after "because of X", "Don't skip this" read as X.
       return {
         text: `Saved. You may be stuck because of ${s.topic.name}: ${topic.name} needs it, and ${weakBecause(s, ctx.claims)}${
-          keep ? ` ${keep.reason}` : ""
-        }${unlock ? ` Last time, going back to ${unlock.via.name} got you through ${unlock.stuckOn.name}.` : ""} Here's a prompt that starts there.${grew}`,
+          unlock ? ` Last time, going back to ${unlock.via.name} got you through ${unlock.stuckOn.name}.` : ""
+        } Here's a prompt that starts there.${keep ? ` As for ${topic.name}: ${keep.reason}` : ""}${grew}`,
         cards: [{ type: "prompt", topicId: s.topic.id }],
       };
     }
