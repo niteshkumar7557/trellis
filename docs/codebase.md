@@ -371,6 +371,14 @@ A typed message, `POST /api/helper/:subjectId/messages {text}`
 
 A tap (`{pick}`) skips step 3: `readTap()` needs no model.
 
+**The kinds of message** (`Reading.path`): a report, an answer to the helper's question,
+next, skip, why stuck, explain, how Trellis works, and since 29 Nov 2026 five questions
+about the map: `needs` (what X needs), `after` (what X opens), `coverage` (is X on my map),
+`progress` (how much is left) and `plan` (I have 2 hours). Their answers are in
+`shared/helper.ts` under "guidance". A question names its topic through `Reading.query`, the
+student's own words, matched to topics by `matchTopics()` in `shared/parse.ts`: a topic
+counts only when it accounts for every word, otherwise the reply says it isn't on the map.
+
 **Money:** each account has $0.06 a day and $0.25 a week of AI, and the site $0.50 a day
 (the cap on the bill). At a limit nothing is refused: the rules answer ("basic mode").
 Students see only percentages (`GET /api/usage`); the owner sees dollars with
@@ -506,6 +514,7 @@ cd ../frontend && npm install && npm run dev       # http://localhost:3000
 | Change a shape shared by both apps | `shared/types.ts`, then both apps' type checks |
 | Change how statuses, "next", "skip" or suspects work | `shared/graph.ts`; expect `golden.test.ts` and `suspects.test.ts` to tell you what changed; update `design.md` §6/§8 |
 | Change what the helper says | `shared/helper.ts` (`replyFor`, `afterSave`); update the snapshot after reading its diff (`npx vitest run test/helper.test.ts -u`) |
+| Add a kind of question to the helper | `ReadingPath` and a regex + branch in `questionAbout()` (`shared/helper.ts`), a `case` in `replyFor()` and its reply function under "guidance"; the path and one line for it in `PATHS` and `instructionsFor()` (`backend/src/ai/reader.ts`); phrasings in the evaluation set (`backend/test/helper-guidance.test.ts`); `design.md` §7. A new card type also needs `Card` in `shared/types.ts` and a renderer in `Chat.tsx` (unknown cards render nothing, so the reply's text must stand alone) |
 | Change what the AI is told, or its schema | `backend/src/ai/reader.ts` (`instructionsFor`, `READING_SCHEMA`, `ModelReading`, `checkReading`); a new schema needs a long first compile on Bedrock (`backend-design.md` §5) |
 | Change an AI limit or price | `AI_*` / `READER_PRICE_*` in the env (Parameter Store in production), then a release |
 | Change a prompt's wording | `shared/data/instructions.ts` (then `npm run db-init` locally; a release re-seeds) or `shared/prompt.ts` |

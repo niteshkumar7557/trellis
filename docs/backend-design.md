@@ -764,15 +764,33 @@ POST /api/helper/:subject/messages
 ```ts
 // What a message says, whoever read it. shared/helper.ts decides everything from this.
 interface Reading {
-  path: "report" | "answer" | "next" | "skip" | "why_stuck" | "explain" | "app_help" | "other";
+  path: "report" | "answer" | "next" | "skip" | "why_stuck" | "explain" | "app_help"
+      | "needs" | "after" | "coverage" | "progress" | "plan"   // questions about the map (29 Nov 2026)
+      | "other";
   topicIds: string[];                              // subtopics of this subject; may be empty
   bigId: string | null;                            // a big topic named instead ("finished lists")
   outcome: "got" | "partly" | "stuck" | null;
   experiences: { kind: "easy" | "hard" | "clicked"; text: string; line: string }[];
   help: HelpTopic | null;                          // app_help: which guide entry answers it
+  query: string | null;                            // a question's own words for the thing asked about
   said: string;                                    // the student's words, kept as the check-in text
 }
 ```
+
+**Questions about the map (29 Nov 2026, `team-tasks/helper-guidance.md`).** Five paths answer
+what a topic needs, what it opens, whether the map has it, how much is left and what to do
+with some time (design.md §7). The model only picks the path and copies the student's words
+into `query`; `replyFor()` builds every answer from `shared/graph.ts`, as before. `query` is
+a field, not an id, because the case that matters most, "it isn't on your map", has no id to
+give, and the model must never invent one. The schema grew by one field (7 of Bedrock's 12)
+and the instructions by a few lines: still one call per message, about the same cost, and a
+first call after the change pays the schema's compile once (`warmUp()`). Minutes ("I have 2
+hours") are read by `minutesIn()` from the words for both readers, not by the model.
+
+Where it falls short: the rules' question shapes are regexes, so an unusual phrasing in
+basic mode falls back to the old reply. The evaluation set in `test/helper-guidance.test.ts`
+guards the rules; the model's accuracy on the new paths has **not** been measured against
+Bedrock yet (the plan's one-off script of about 80 calls, about $0.25).
 
 **Built in M4.1.** `shared/helper.ts respond()` used to read and reply in one function.
 It is now:
