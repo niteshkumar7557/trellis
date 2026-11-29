@@ -223,7 +223,10 @@ and it looks like a study diary that answers back, not like ChatGPT.
   it will save, for example *"FlatList → Stuck · Hard: 'I push the new item and nothing
   re-renders'"*. You can change it before pressing **Save**, or cancel. After saving, the
   card keeps an **Undo**. When a message could mean several topics (*"finished lists"*), it
-  asks which instead of guessing.
+  asks which instead of guessing. Typing *"no"* or *"cancel"* while a card is open is the
+  same as its Cancel button, and a choice card's buttons work only while it is the latest
+  reply: an old one tapped later would restart a step the conversation has moved past
+  (QA, 29 Nov 2026).
 - **Asks one question about how it went**, the moment Trellis learns about you:
   - stuck → *"What's confusing about it?"*
   - partly → *"What's still unclear?"*

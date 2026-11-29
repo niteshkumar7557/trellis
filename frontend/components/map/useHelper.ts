@@ -18,6 +18,8 @@ import type { AiUsage, ChatMessage, CheckIn, Experience, Outcome, Proposal } fro
 
 /** How long the demo helper "thinks", so it feels like the real one. */
 const THINK_MS = 650;
+/** Typed while a confirm card is open, these mean its Cancel button. */
+const CANCELS = /^(no|nope|nah|cancel|don'?t save|never ?mind|stop)[.!]?$/i;
 
 export interface Helper {
   messages: ChatMessage[];
@@ -125,17 +127,6 @@ export function useHelper(): Helper {
     [request, showError],
   );
 
-  const say = useCallback(
-    async (text: string): Promise<boolean> => {
-      const t = text.trim();
-      if (!t) return false;
-      if (isLive()) return sendLive({ text: t, selected: latest.current.selected });
-      sendDemo(t, { kind: "say", text: t });
-      return true;
-    },
-    [isLive, sendLive, sendDemo],
-  );
-
   const pick = useCallback(
     (outcome: Outcome, topicIds: string[], label: string) => {
       if (isLive()) void sendLive({ pick: { outcome, topicIds, label } });
@@ -173,6 +164,26 @@ export function useHelper(): Helper {
         .catch(showError);
     },
     [isLive, proposalIdOf, request, showError],
+  );
+
+  const say = useCallback(
+    async (text: string): Promise<boolean> => {
+      const t = text.trim();
+      if (!t) return false;
+      // "no" or "cancel" while a confirm card is open means its Cancel button (QA 29 Nov
+      // 2026: typing "no" left the card open). Done here, not by the helper: cancelling is
+      // a change to the record, and only the card's own action makes it.
+      const last = latest.current.messages.filter((m) => m.subjectId === latest.current.subjectId).at(-1);
+      const open = last?.role === "helper" ? (last.cards ?? []).findIndex((c) => c.type === "confirm" && c.state === "open") : -1;
+      if (last && open >= 0 && CANCELS.test(t)) {
+        cancel(last.id, open);
+        return true;
+      }
+      if (isLive()) return sendLive({ text: t, selected: latest.current.selected });
+      sendDemo(t, { kind: "say", text: t });
+      return true;
+    },
+    [isLive, sendLive, sendDemo, cancel],
   );
 
   const undo = useCallback(
