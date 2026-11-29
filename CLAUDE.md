@@ -49,6 +49,21 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
 
 ## Where things stand (21 Nov 2026)
 
+- **QA follow-up (29 Nov 2026): merged into `main` with merge commits, pushed and
+  released.** Three branches:
+  - `fix/limits-and-next`: auth limits are 30 per 15 minutes per IP (was 10); Next.js 16.4.6.
+  - `fix/curriculum-qa`: the stuck rule puts the student's own words first and lets them
+    reach 4 steps down and "helps" links (design.md §8); the QA teachers' link, core, trap
+    and rating fixes (records in `docs/subjects/`); `Goal.all` ("All of …" needs every
+    topic); `Subject.versions` in every prompt.
+  - `fix/qa-mediums`: REPORT.md §3 fixes, plus **reset links were broken in production**
+    (CloudFront sends only `_rsc` to the server; pages must read query strings in the
+    browser, docs/aws.md §4); Caddy security headers, and `deploy.sh` reloads Caddy.
+  - The 9 QA test accounts were deleted from production. Counts: backend `npm test` 381,
+    `npm run test:integration` 104. Still open: the helper guidance plan
+    (`team-tasks/helper-guidance.md`) and the Redis redesign, and the judgement calls listed
+    in the QA follow-up (multi-topic messages, "I already know X" as Said I know, the React
+    shortcut vs "New to me", the admin email on /login).
 - **QA fixes (29 Nov 2026): merged into `main` with a merge commit (`d454224`), pushed and
   released the same day.** From
   `team-tasks/qa-2026-11-29/REPORT.md` §6, one commit each, each confirmed by a failing test
