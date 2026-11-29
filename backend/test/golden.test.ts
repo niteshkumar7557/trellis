@@ -13,7 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { goalById, topicById, topicsOf } from "@shared/data";
 import { instructions } from "@shared/data/instructions";
-import { sampleCheckIns, sampleClaims, sampleExperiences, student } from "@shared/data/student";
+import { sampleCheckIns, sampleClaims, sampleExperiences, sampleMessages, student } from "@shared/data/student";
 import { deriveStatuses, nextTopic, statusOf, suspectsFor } from "@shared/graph";
 import { buildPrompt } from "@shared/prompt";
 
@@ -71,5 +71,17 @@ describe("golden: FlatList's prompt", () => {
   it("8. adds what worked underneath: ScrollView easy; Props is no longer right underneath (MS.2)", () => {
     const prompt = buildPrompt(flatList, statuses, sampleCheckIns, sampleExperiences, instructions);
     expect(prompt.experiences.slice(1)).toEqual(["ScrollView felt easy: fine for short screens; just wrap the content."]);
+  });
+});
+
+// QA 29 Nov 2026: the sample thread said "may be State" while FlatList's sheet, worked out
+// by the rule, said "Objects and arrays in state". The thread's text is written by hand, so
+// this keeps it in step with the rule.
+describe("golden: the sample thread agrees with the stuck rule", () => {
+  it("names the same suspect for FlatList, with its prompt", () => {
+    const top = suspectsFor("rn-flatlist", deriveStatuses(sampleClaims, sampleCheckIns), sampleCheckIns, sampleExperiences)[0]!;
+    const reply = sampleMessages.find((m) => m.text.includes("You may be stuck because of"))!;
+    expect(reply.text).toContain(`because of ${top.topic.name}:`);
+    expect(reply.cards).toEqual([{ type: "prompt", topicId: top.topic.id }]);
   });
 });
