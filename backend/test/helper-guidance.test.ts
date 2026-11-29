@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { goalById, topicById } from "@shared/data";
-import { deriveStatuses } from "@shared/graph";
+import { deriveStatuses, summarise } from "@shared/graph";
 import { readByRules, replyFor, respond, type HelperContext, type Reading } from "@shared/helper";
 import { matchTopics, minutesIn } from "@shared/parse";
 import type { CheckIn, SubjectId } from "@shared/types";
@@ -260,4 +260,86 @@ describe("minutesIn", () => {
     ["half an hour", 30],
     ["what next", null],
   ])("%s → %s", (text, n) => expect(minutesIn(text)).toBe(n));
+});
+
+// ------------------------------------------------------------------ D. where am I
+
+describe("D: where am I", () => {
+  const recent = (ids: string[], outcome: CheckIn["outcome"] = "got", daysAgo = 1): CheckIn[] =>
+    ids.map((topicId, i) => ({ id: `r${topicId}${i}`, at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(), text: "x", topicId, outcome }));
+
+  it.each(["how much is left?", "how far along am I?", "how long will my goal take?", "what have I done this week?", "what am I stuck on?", "what's my weakest area?"])(
+    "%s → progress, nothing proposed",
+    (text) => {
+      const c = ctx("mongodb");
+      expect(readByRules(text, c).path).toBe("progress");
+      noCard(say(text, c));
+    },
+  );
+
+  it('"how much is left?": done of total, and the minutes left, as "about"', () => {
+    const route = summarise(goalById.get("goal-mg-node")!, new Map()).route;
+    const checkIns = done([route[0].id, route[1].id]);
+    const c = ctx("mongodb", { checkIns, statuses: deriveStatuses([], checkIns) });
+    expect(say("how much is left?", c).text).toMatch(/^On “Use MongoDB in a Node\.js app”: 2 of \d+ topics done, about [\d.]+ h left\./);
+  });
+
+  it('"what have I done this week?": the last 7 days, not older ones', () => {
+    const checkIns = [...recent(["mg-what"]), ...recent(["mg-when"], "got", 20)];
+    const c = ctx("mongodb", { checkIns, statuses: deriveStatuses([], checkIns) });
+    const reply = say("what have I done this week?", c);
+    expect(reply.text).toContain(topicById.get("mg-what")!.name);
+    expect(reply.text).not.toContain(topicById.get("mg-when")!.name);
+  });
+
+  it('"what am I stuck on?" lists the stuck topics (QA mongo TM-11: all of them, not one)', () => {
+    const checkIns = recent(["mg-lookup", "mg-transactions"], "stuck");
+    const c = ctx("mongodb", { checkIns, statuses: deriveStatuses([], checkIns) });
+    const reply = say("what am I stuck on?", c);
+    expect(reply.text).toMatch(/\$lookup/);
+    expect(reply.text).toMatch(/Multi-document transactions/);
+  });
+});
+
+// ------------------------------------------------------------------ E. what should I do
+
+describe("E: planning", () => {
+  it('"I have 2 hours, what should I do?": ready topics in route order, filled to about 120 min', () => {
+    const c = ctx("mongodb");
+    expect(readByRules("I have 2 hours, what should I do?", c).path).toBe("plan");
+    const reply = say("I have 2 hours, what should I do?", c);
+    const list = cardsOf(reply, "topics")[0];
+    const ids = list?.type === "topics" ? list.topicIds : [];
+    expect(ids.length).toBeGreaterThan(1);
+    const minutes = ids.reduce((n, id) => n + topicById.get(id)!.minutes, 0);
+    expect(minutes).toBeLessThanOrEqual(140);
+    expect(ids[0]).toBe("mg-what"); // the next topic comes first
+    expect(reply.text).toMatch(/about/);
+  });
+
+  it("the model's plan reading gets the minutes from the words", () => {
+    const reply = replyFor(model({ path: "plan", said: "got 45 min, what can i get through" }), ctx("mongodb"));
+    const list = cardsOf(reply, "topics")[0];
+    const ids = list?.type === "topics" ? list.topicIds : [];
+    expect(ids.reduce((n, id) => n + topicById.get(id)!.minutes, 0)).toBeLessThanOrEqual(55);
+  });
+
+  it('"what can I skip for my goal?" answers for the whole goal (QA: it asked "which topic?")', () => {
+    const c = ctx("mongodb");
+    expect(readByRules("what can I skip for my goal?", c).path).toBe("plan");
+    expect(say("what can I skip for my goal?", c).text).toMatch(/You can skip \d+ topics/);
+  });
+
+  it('"which goal is right for me?" compares the goals with their size', () => {
+    const reply = say("which goal is right for me?", ctx("mongodb"));
+    expect(reply.text).toMatch(/All of MongoDB/);
+    expect(reply.text).toMatch(/Go/);
+  });
+
+  it('"I\'m overwhelmed": no pep talk, one small next step', () => {
+    const reply = say("I'm overwhelmed, it's too much", ctx("mongodb"));
+    expect(reply.text).toMatch(/^Just one thing for now: Documents and collections/);
+    expect(cardsOf(reply, "prompt")).toHaveLength(1);
+    noCard(reply);
+  });
 });

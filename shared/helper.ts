@@ -8,7 +8,7 @@
 // "the Reading" below. The backend reads typed messages with GLM 5 when it can (M5) and
 // with readByRules() otherwise; the replies always come from replyFor().
 
-import { bigOf, goalsOf, kids, subjectById, subjects, topicById } from "./data";
+import { bigOf, goalsOf, isBig, kids, subjectById, subjects, topicById } from "./data";
 import {
   claimSource,
   helpsOf,
@@ -24,11 +24,12 @@ import {
   revealed,
   sortByRoute,
   STATUS_LABEL,
+  summarise,
   statusOf,
   suspectsFor,
   type Suspect,
 } from "./graph";
-import { declines, findTopic, leadsWithReport, matchTopics, namedWords, queryIn, readKind, readOutcome, reasonIn, tidy } from "./parse";
+import { declines, findTopic, leadsWithReport, matchTopics, minutesIn, namedWords, queryIn, readKind, readOutcome, reasonIn, tidy } from "./parse";
 import type { ChatMessage, CheckIn, Claim, Experience, ExperienceKind, Goal, Outcome, Proposal, Status, SubjectId } from "./types";
 
 export interface HelperContext {
@@ -89,6 +90,8 @@ export type ReadingPath =
   | "needs" // "what do I need for X?", "am I ready for X?", "do I need X for Y?"
   | "after" // "what comes after X?", "what does X unlock?"
   | "coverage" // "is X on my map?", "where is X?", "how hard is X?"
+  | "progress" // "how much is left?", "what have I done this week?", "what am I stuck on?"
+  | "plan" // "I have 2 hours", "what can I skip?", "which goal?", "I'm overwhelmed"
   | "other";
 
 /** What a message says, whoever read it. replyFor() decides everything from this. */
@@ -135,6 +138,14 @@ const NEEDS =
 const AFTER = /\bwhat (comes|is|'s|do i (learn|do|study)) after\b|\bafter (i('?ve| have)? )?(finish|learn|do|know)\b|\bunlocks?\b|\bleads? to\b|\bbuilds? on\b/i;
 const COVERAGE =
   /\b(on|in) (my|the|this|your) (map|route|goal|roadmap|list)\b|\bpart of (my|the|this) (goal|map|route)\b|\b(does|do|will|is|can) (my |the |this |your )?(map|trellis|route|goal|it|you) (have|has|cover|include|teach|contain|mention|show)|\bis there\b|\bwhere (is|are|'s|do i find|can i find)\b|\b(is|are)\b[^?]*\b(covered|included)\b|\bwhat'?s (in|inside)\b|\bwhat is (in|inside)\b|\bhow (hard|difficult|long|big) (is|are|does|do|will)\b/i;
+const PROGRESS =
+  /\bhow (much|many)\b[^?]*\b(left|done|remaining|to go|finished)\b|\bhow far along\b|\bmy progress\b|\bwhat (have|did) i (done|do|finish|finished|cover|covered|learn|learned|learnt|study|studied)\b|\bwhere am i\b|\bhow am i doing\b|\bwhat am i stuck on\b|\bwhat'?s (shaky|stuck)\b|\bwhich (topics )?(are|am i) (shaky|stuck)\b|\bweakest\b|\bhow long (will|would|does|is) (my|the|this) goal\b|\bhow long (until|till) i('?m| am)? (done|finish)/i;
+// Planning (helper-guidance.md §3 E). With minutes in the message ("I have 2 hours"), or one
+// of these shapes. "What can I skip?" without a topic is about the whole goal; "can I skip
+// X?" stays the skip path.
+const PLAN = /\bwhat (else )?(can|could|should) i skip\b|\bwhich (topics )?can i skip\b|\bwhat'?s skippable\b|\b(which|what) goal\b|\bdifference between (the )?goals\b|\bcompare (the )?goals\b|\boverwhelm|\btoo much\b|\bwhere do i even\b|\bdon'?t know where to (start|begin)\b/i;
+const PLAN_TIME = /\b(what|should|plan|study|spend|free|have|got|get through|fit)\b/i;
+
 // "Do I need X for Y?", "should I learn X or Y first?": two topics to compare.
 const PAIR = [/\bdo i need (.+?) (?:for|before) (.+)/i, /\bis (.+?) needed (?:for|before) (.+)/i, /\b(?:learn|do|study|start with) (.+?) or (.+?) first\b/i];
 
@@ -224,6 +235,10 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
  * say so (helper-guidance.md §3 C).
  */
 function questionAbout(text: string, ctx: HelperContext): Reading | null {
+  // Planning and progress first: they name no topic, and "what have I done" holds "done".
+  if (PLAN.test(text) || (minutesIn(text) !== null && PLAN_TIME.test(text))) return reading("plan", text);
+  if (PROGRESS.test(text)) return reading("progress", text);
+
   const ask = (path: ReadingPath, query: string | null): Reading => {
     const m = query ? matchTopics(query, ctx.subjectId) : { found: [] };
     const id = m.found[0];
@@ -300,6 +315,10 @@ export function replyFor(r: Reading, ctx: HelperContext): Reply {
     case "after":
     case "coverage":
       return aboutTheMap(r, ctx);
+    case "progress":
+      return progressReply(r.said, ctx);
+    case "plan":
+      return planReply(r.said, ctx);
     case "app_help":
       return { text: r.help ? GUIDE[r.help].say : CAPABILITIES };
     case "why_stuck":
@@ -757,6 +776,139 @@ function offMap(words: string, ctx: HelperContext): Reply {
     text: `${query} isn't on your ${subject.name} map, so I can't track it here.${near} Here's a general prompt for your own AI (it isn't built from your map), and you can ask for it to be added.`,
     cards: [...(closest.length ? [{ type: "topics" as const, topicIds: closest }] : []), { type: "offmap", query }],
   };
+}
+
+// ---------------------------------------------------------------- guidance: where am I, what should I do
+//
+// helper-guidance.md §3 D and E. Which question it is comes from the words (`said`), for
+// both readers: the model says "progress" or "plan", and these few shapes pick the answer.
+// Counts and minutes only, never a judgement of the student: "weakest area" is a count.
+
+const WEEK_MS = 7 * 86_400_000;
+const isStuckish = (s: Status) => s === "stuck";
+const isShakyish = (s: Status) => s === "shaky" || s === "learning";
+
+function progressReply(said: string, ctx: HelperContext): Reply {
+  const goal = ctx.goal;
+  if (!goal) return { text: "Pick a goal for this subject first, and I can tell you how far along you are." };
+  const { route } = summarise(goal, ctx.statuses);
+  const s = (id: string) => statusOf(ctx.statuses, id);
+
+  // "What have I done this week?": check-ins in the last 7 days, newest first, each topic once.
+  if (/\b(week|today|recently|lately)\b/i.test(said)) {
+    const since = Date.now() - WEEK_MS;
+    const ids = [
+      ...new Set(
+        [...ctx.checkIns]
+          .filter((c) => topicById.get(c.topicId)?.subjectId === ctx.subjectId && Date.parse(c.at) >= since)
+          .sort((a, b) => b.at.localeCompare(a.at))
+          .map((c) => c.topicId),
+      ),
+    ];
+    if (!ids.length) return { text: "Nothing in the last 7 days. Tell me what you studied and I'll add it." };
+    return { text: `In the last 7 days you checked in on ${plural(ids.length, "topic")}: ${names(ids, 6)}.`, cards: [{ type: "topics", topicIds: ids.slice(0, LIST_MAX) }] };
+  }
+
+  // "What am I stuck on?", "what's shaky?", "my weakest area?": the topics, in route order.
+  if (/\b(stuck|shaky|weak|weakest|struggling)\b/i.test(said)) {
+    const subs = sortByRoute([...ctx.statuses.keys()].map((id) => topicById.get(id)!).filter((t) => t.parentId && t.subjectId === ctx.subjectId));
+    const stuck = subs.filter((t) => isStuckish(s(t.id))).map((t) => t.id);
+    const shaky = subs.filter((t) => isShakyish(s(t.id))).map((t) => t.id);
+    if (!stuck.length && !shaky.length) return { text: "Nothing is marked stuck, shaky or partway. Tell me if something is." };
+    const parts = [stuck.length ? `Stuck: ${names(stuck, 6)}.` : "", shaky.length ? `Shaky or partway: ${names(shaky, 6)}.` : ""].filter(Boolean);
+    // The area with the most of them: a count, said as one.
+    let weakest = "";
+    if (/\bweak/i.test(said)) {
+      const count = new Map<string, number>();
+      for (const id of [...stuck, ...shaky]) count.set(bigOf(id), (count.get(bigOf(id)) ?? 0) + 1);
+      const [big, n] = [...count].sort((a, b) => b[1] - a[1])[0];
+      weakest = ` The area with the most is ${topicById.get(big)!.name} (${n}). That's a count, not a verdict.`;
+    }
+    return { text: `${parts.join(" ")}${weakest}`, cards: [{ type: "topics", topicIds: [...stuck, ...shaky].slice(0, LIST_MAX) }] };
+  }
+
+  // The goal as a whole: done, stuck, and the minutes left.
+  const left = route.filter((t) => !isFooting(s(t.id)));
+  const done = route.length - left.length;
+  const stuck = route.filter((t) => s(t.id) === "stuck").length;
+  if (!left.length) return { text: `Everything “${goal.name}” needs is done or known: all ${route.length} topics.` };
+  const next = nextTopic(goal, ctx.statuses);
+  return {
+    text: `On “${goal.name}”: ${done} of ${route.length} topics done${stuck ? `, ${stuck} stuck` : ""}, ${aboutMinutes(minutesOf(left.map((t) => t.id)))} left. The minutes are rough estimates.${next ? ` Next up: ${next.name}.` : ""}`,
+    cards: next ? [{ type: "prompt", topicId: next.id }] : [],
+  };
+}
+
+function planReply(said: string, ctx: HelperContext): Reply {
+  const goal = ctx.goal;
+  if (!goal) return { text: "Pick a goal for this subject first: what to do depends on it." };
+
+  // "Which goal is right for me?": each goal's size, and how much of it the student has.
+  if (/\bgoals?\b/i.test(said) && !/\bmy goal\b/i.test(said)) {
+    const lines = goalsOf(ctx.subjectId).map((g) => {
+      const { route, done } = summarise(g, ctx.statuses);
+      const mins = minutesOf(route.filter((t) => !isFooting(statusOf(ctx.statuses, t.id))).map((t) => t.id));
+      return `${g.name}${g.id === goal.id ? " (yours)" : ""}: ${g.blurb} ${route.length} topics, ${aboutMinutes(mins)} left${done ? `; you have ${done}` : ""}.`;
+    });
+    return { text: `${lines.join(" ")} Change it with the goal menu at the top of the map.` };
+  }
+
+  // "What can I skip?": the whole goal at once (the skip path answers one topic).
+  if (/\bskip/i.test(said)) {
+    if (goal.all) return { text: `“${goal.name}” needs every topic, so nothing is skippable. A smaller goal skips more: see the goal menu.` };
+    const { skippable } = summarise(goal, ctx.statuses);
+    const wholeAreas = [...new Set(skippable.map((t) => t.parentId!))].filter((big) => kids(big).every((k) => skippable.includes(k)));
+    const inside = skippable.filter((t) => !wholeAreas.includes(t.parentId!));
+    const areas = wholeAreas.length ? `all of ${wholeAreas.map((id) => topicById.get(id)!.name).join(", ")}` : "";
+    const extra = inside.length ? `${areas ? ", plus " : ""}${plural(inside.length, "optional topic")} inside areas you need, such as ${names(inside.slice(0, 3).map((t) => t.id), 3)}` : "";
+    return { text: `You can skip ${skippable.length} topics for “${goal.name}” (${aboutMinutes(minutesOf(skippable.map((t) => t.id)))}): ${areas}${extra}. They're faded on the map.` };
+  }
+
+  const next = nextTopic(goal, ctx.statuses);
+  if (!next) return { text: "Everything this goal needs is done or under way. Nice." };
+
+  // "I'm overwhelmed": no pep talk, the smallest next step.
+  if (/\boverwhelm|too much|where do i even|don'?t know where to/i.test(said)) {
+    return { text: `Just one thing for now: ${next.name}, ${aboutMinutes(next.minutes)}. Here's its prompt.`, cards: [{ type: "prompt", topicId: next.id }] };
+  }
+
+  // "I have 2 hours": the next topics in route order, as each one done makes the next
+  // ready, up to about that long. Worked out on a copy of the statuses, so nothing changes.
+  const budget = minutesIn(said);
+  if (budget === null) return whatNext(ctx);
+  const plan = planFor(budget, goal, ctx.statuses);
+  const total = minutesOf(plan.map((t) => t.id));
+  const steps = plan.map((t, i) => `${i === 0 ? "" : "then "}${t.name} (${aboutMinutes(t.minutes).replace("about ", "")})`);
+  return {
+    text: `For ${aboutMinutes(budget).replace("about ", "")}: ${steps.join(", ")}. That's ${aboutMinutes(total)}.`,
+    cards: [
+      { type: "topics", topicIds: plan.map((t) => t.id) },
+      { type: "prompt", topicId: plan[0].id },
+    ],
+  };
+}
+
+/**
+ * The topics that fit in `budget` minutes: nextTopic() again and again, as if each one were
+ * done. Always at least one, even if it is longer than the budget: a plan with nothing in it
+ * isn't an answer. After that it never goes over: "for 2 h … that's about 2.5 h" read as
+ * not listening, and a plan that ends early is the safer error.
+ */
+export function planFor(budget: number, goal: Goal, statuses: Map<string, Status>) {
+  const s = new Map(statuses);
+  const out: NonNullable<ReturnType<typeof nextTopic>>[] = [];
+  let total = 0;
+  for (;;) {
+    const next = nextTopic(goal, s);
+    if (!next || (out.length && total + next.minutes > budget)) break;
+    out.push(next);
+    total += next.minutes;
+    s.set(next.id, "done");
+    // A big topic is done when its core subtopics are: other topics may wait on it (isReady).
+    const big = topicById.get(next.parentId!)!;
+    if (isBig(big) && kids(big.id).every((k) => k.optional || isFooting(s.get(k.id) ?? "new"))) s.set(big.id, "done");
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- how Trellis works

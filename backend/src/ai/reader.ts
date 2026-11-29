@@ -22,7 +22,7 @@ import { z } from "zod";
 import config from "../config/index.js";
 import { callForJson } from "./bedrock.js";
 
-const PATHS = ["report", "answer", "next", "skip", "why_stuck", "explain", "app_help", "needs", "after", "coverage", "other"] as const;
+const PATHS = ["report", "answer", "next", "skip", "why_stuck", "explain", "app_help", "needs", "after", "coverage", "progress", "plan", "other"] as const;
 
 // The same limits the save route enforces on an experience (proposals.controller.ts).
 const TEXT_MAX = 500;
@@ -132,6 +132,8 @@ path: pick exactly one.
 - needs: asks what a topic needs first, whether they are ready for it, how far they are from it, which topics to do to reach or practise something, whether one topic is needed for another, or which of two to learn first. "Which topics need to be done for X" is needs, not a report.
 - after: asks what comes after a topic, or what it unlocks or leads to.
 - coverage: asks whether something is on their map, covered, part of their goal, where it is, what is inside a big topic, or how hard or how long a topic is.
+- progress: asks how far along they are, how much is left, how long the goal will take, what they did this week, or what they are stuck on or shaky on.
+- plan: asks what to do with an amount of time ("I have 2 hours"), what they can skip for their goal as a whole, which goal suits them, or says they are overwhelmed.
 - other: anything else.
 
 topicIds: the ids of the subtopics the message is about, copied exactly from the "-" lines of the topic list. Never invent an id. [] when it names none, or only says "it" or "this". If the message is about something that is not in the list (another technology, a misspelt name you can't match), topicIds is [] too: never the nearest topic.
