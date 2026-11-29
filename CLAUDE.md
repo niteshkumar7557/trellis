@@ -49,8 +49,8 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
 
 ## Where things stand (21 Nov 2026)
 
-- **Redis redesign (30 Nov 2026): on branch `feature/subject-redis`, not merged, pushed
-  or released yet.** A short pass on the owner's request ("short and straightforward"): checked
+- **Redis redesign (30 Nov 2026): merged into `main` with a merge commit, pushed and
+  released.** A short pass on the owner's request ("short and straightforward"): checked
   against Redis Open Source 8.12 and the redis.io docs, with the QA teacher's review as the
   review; no agent panel. 25 big topics, 113 subtopics (was 24 and 105). New "Redis from
   your code" area (clients, caching patterns, locks, client-side caching), Functions,
