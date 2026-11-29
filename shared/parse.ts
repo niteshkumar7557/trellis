@@ -277,7 +277,11 @@ export function matchTopics(query: string, subjectId: SubjectId): Match {
     }
     // Then word by word, for "atlas sync" or a typo.
     const own = [...contentWords(t.name), ...t.keywords.flatMap(contentWords)];
-    for (const w of words) if (!covered.has(w) && own.some((p) => sameWord(w, p))) covered.add(w), (score += 1);
+    for (const w of words) {
+      if (covered.has(w) || !own.some((p) => sameWord(w, p))) continue;
+      covered.add(w);
+      score += 1;
+    }
     if (covered.size) scored.push({ id: t.id, covered: covered.size, score });
   }
   scored.sort((a, b) => b.covered - a.covered || b.score - a.score);
