@@ -264,7 +264,8 @@ function list(names: string[]): string {
 // rank: it is not a suspect unless the student's own words point at it.
 const WEAKNESS: Record<Exclude<Status, "done">, number> = { new: 0, stuck: 1, shaky: 2, learning: 3, know: 4 };
 const DONE_WITH_DOUBT = 5;
-const WORDS_LIFT = 3; // a text match moves a suspect up this many ranks
+const WORDS_LIFT = 3; // a text match moves a suspect up this many ranks (and first in line)
+const WORDS_REACH = 4; // how many "needs" steps down the student's words can reach
 const WORDS_MAKE_DONE_SUSPECT = 3; // the rank a cleanly done topic gets from a text match
 
 export interface Suspect {
@@ -294,18 +295,34 @@ export function suspectsFor(
   checkIns: CheckIn[],
   experiences: Experience[],
 ): Suspect[] {
-  const found = new Map<string, string[]>();
-  for (const a of needsOf(stuckId)) {
-    if (!found.has(a)) found.set(a, [stuckId, a]);
-    for (const b of needsOf(a)) if (!found.has(b)) found.set(b, [stuckId, a, b]);
+  // Candidates by breadth-first search down "needs" links, so each keeps its shortest path.
+  // Up to two steps, as always; steps three and four, and the stuck topic's own "helps"
+  // links, count only when the student's words point there (`wordsOnly`). QA, 29 Nov 2026
+  // (H6): "Transaction numbers are only allowed on a replica set member" could never name
+  // A local replica set (a "helps" link), nor "users._id is an ObjectId" name _id and
+  // ObjectId (four steps under $lookup). Without words, the list stays as short as before.
+  const found = new Map<string, { path: string[]; wordsOnly: boolean }>();
+  let layer = [[stuckId]];
+  for (let depth = 1; depth <= WORDS_REACH; depth++) {
+    const next: string[][] = [];
+    for (const path of layer) {
+      for (const id of needsOf(path.at(-1)!)) {
+        if (id === stuckId || found.has(id)) continue;
+        found.set(id, { path: [...path, id], wordsOnly: depth > 2 });
+        next.push([...path, id]);
+      }
+    }
+    layer = next;
   }
+  for (const id of helpsOf(stuckId)) if (!found.has(id)) found.set(id, { path: [stuckId, id], wordsOnly: true });
   const words = stuckWords(stuckId, checkIns, experiences);
 
   const out: Suspect[] = [];
-  for (const [id, path] of found) {
+  for (const [id, { path, wordsOnly }] of found) {
     const topic = topicById.get(id)!;
     const status = statusOf(statuses, id);
     const matched = words !== "" && pointsAt(words, topic);
+    if (wordsOnly && !matched) continue;
     const doubt = status === "done" && doneWithDoubt(id, checkIns, experiences);
 
     let rank: number | null;
@@ -315,7 +332,17 @@ export function suspectsFor(
     if (matched) rank = rank === null ? WORDS_MAKE_DONE_SUSPECT : Math.max(0, rank - WORDS_LIFT);
     if (rank !== null) out.push({ topic, status, path, rank, doubt, matched });
   }
-  return out.sort((x, y) => x.rank - y.rank || x.path.length - y.path.length || fileOrder.get(x.topic.id)! - fileOrder.get(y.topic.id)!);
+  // What the student said about THIS case comes first: their words are evidence about it,
+  // while a status only says how well a topic was studied. Before 29 Nov 2026 a matched
+  // topic moved up three ranks, so an unstudied one (rank 0) always stayed first and the
+  // student's words visibly changed nothing (QA H6).
+  return out.sort(
+    (x, y) =>
+      Number(y.matched) - Number(x.matched) ||
+      x.rank - y.rank ||
+      x.path.length - y.path.length ||
+      fileOrder.get(x.topic.id)! - fileOrder.get(y.topic.id)!,
+  );
 }
 
 /** The student's words about being stuck on this topic: the latest stuck check-in, plus its hard notes. */

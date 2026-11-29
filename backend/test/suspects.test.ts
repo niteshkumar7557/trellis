@@ -116,3 +116,45 @@ describe("the helper explains the new reasons", () => {
     );
   });
 });
+
+// QA 29 Nov 2026, H6: the teachers' own stuck messages. The student's words name the real
+// cause; before, an unstudied prerequisite always came first, and the cause could be a
+// "helps" link or more than two steps down, where the words couldn't reach it.
+describe("suspectsFor: what the student said comes first (QA H6)", () => {
+  const none = new Map<string, Status>();
+
+  it("names A local replica set for the replica-set error on transactions (a helps link)", () => {
+    const said = "On my laptop I keep getting 'Transaction numbers are only allowed on a replica set member or mongos'";
+    const top = suspectsFor("mg-transactions", none, [checkIn("mg-transactions", "stuck", "2026-11-29T00:00:00Z", said)], [])[0];
+    expect(top?.topic.id).toBe("mg-local-rs");
+    expect(top?.matched).toBe(true);
+  });
+
+  it("names _id and ObjectId for an ObjectId-versus-string $lookup", () => {
+    const said = "the joined array always comes back empty. My orders.userId is a string but users._id is an ObjectId";
+    const top = suspectsFor("mg-lookup", none, [checkIn("mg-lookup", "stuck", "2026-11-29T00:00:00Z", said)], [])[0];
+    expect(["mg-id", "mg-bson-types"]).toContain(top?.topic.id);
+  });
+
+  it("puts a matched topic ahead of an unstudied one (design §8's own example)", () => {
+    const s = statuses({ "rn-js-modern": "new" });
+    const said = stuckOn("I push the new item into the array and nothing re-renders");
+    const list = suspectsFor("rn-flatlist", s, said, []);
+    expect(list[0]?.matched).toBe(true);
+    expect(ids(list)).toContain("rn-js-modern"); // still a suspect, just second
+  });
+
+  it("without words, the far topics and helps links are not suspects", () => {
+    const far = suspectsFor("mg-transactions", none, [], []).map((x) => x.path.length);
+    expect(far.every((n) => n <= 3)).toBe(true);
+    expect(ids(suspectsFor("mg-transactions", none, [], []))).not.toContain("mg-local-rs");
+  });
+});
+
+describe("suspectsFor: the Redis Cluster case (QA H6)", () => {
+  it("CROSSSLOT on Cluster points at key naming (hash tags), not Replication basics", () => {
+    const said = "MSET fails with CROSSSLOT Keys in request don't hash to the same slot";
+    const top = suspectsFor("rd-cluster", new Map(), [checkIn("rd-cluster", "stuck", "2026-11-29T00:00:00Z", said)], [])[0];
+    expect(top?.topic.id).toBe("rd-naming");
+  });
+});
