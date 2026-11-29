@@ -1158,7 +1158,9 @@ deploy (`docs/aws.md` §6). Secrets are never committed and never baked into an 
 
 ### Security
 
-- **helmet** for safe response headers. **CORS is off in production** (one origin, §2); in
+- **helmet** for safe response headers on `/api`; **Caddy** adds HSTS, `X-Frame-Options:
+  DENY`, `frame-ancestors 'none'`, `nosniff` and a referrer policy to the pages (since
+  29 Nov 2026: the pages had none, so Settings could be framed), without replacing helmet's. **CORS is off in production** (one origin, §2); in
   development the Next rewrite makes it unnecessary too.
 - **Every query is parameterised** and scoped by the token's user id.
 - **Input limits:** bodies up to 100 KB (larger answers `413`); a helper message up to
@@ -1509,6 +1511,11 @@ a choice to make, not a bug:
 ## 12. Open questions
 
 Nothing blocks the testing with real users (18 to 21 Nov). To settle when reached:
+
+- **A full Content-Security-Policy for the pages.** They send only `frame-ancestors
+  'none'` (deploy/Caddyfile). A script policy needs a nonce from Next for the inline theme
+  script that runs before paint, which also makes every page dynamic; weigh that against
+  CloudFront's page cache before doing it.
 
 - **Rate limits and a shared campus address.** The auth limits are per IP address. If a
   class signs up together on one campus Wi-Fi, they may all share one public address,
