@@ -9,7 +9,7 @@
 
 import { subjectById, topicById } from "./data";
 import { isFooting, needsOf, pastUnlocks, statusOf, suspectsFor } from "./graph";
-import type { CheckIn, Experience, Instruction, Status, Topic } from "./types";
+import type { CheckIn, Experience, Instruction, Status, SubjectId, Topic } from "./types";
 
 export interface Prompt {
   known: string;
@@ -143,4 +143,22 @@ export function chatGptUrl(prompt: string) {
 
 export function claudeUrl(prompt: string) {
   return `https://claude.ai/new?q=${encodeURIComponent(prompt)}`;
+}
+
+/**
+ * A prompt for something the map doesn't cover ("Atlas Device Sync"), for the offmap card
+ * (owner's decision 3, 29 Nov 2026). It says plainly that it isn't built from the map:
+ * Trellis has no topic for it, so no known topics, no notes and no traps, only the subject,
+ * its versions and the base instructions every prompt ends with. Still assembled, never
+ * written by a model, like buildPrompt().
+ */
+export function generalPrompt(subjectId: SubjectId, query: string, instructions: Instruction[]): string {
+  const subject = subjectById.get(subjectId)!;
+  const known = [
+    `I'm learning ${subject.name} and I want to learn about ${query}.`,
+    ...(subject.versions ? [`I'm using ${subject.versions}.`] : []),
+    `It isn't on my study map, so start by telling me in one or two lines what it is for and what I should know first.`,
+  ];
+  const base = instructions.filter((i) => i.scope === "base").map((i) => i.text.replaceAll("{topic}", query));
+  return [known.join(" "), "", "How I'd like you to help:", ...base.map((l) => `- ${l}`)].join("\n");
 }
