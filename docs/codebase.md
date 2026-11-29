@@ -346,7 +346,7 @@ content: §2 "Where content lives" (there is no graph database since 21 Nov 2026
 | The Android app | Sends `X-Trellis-Client: mobile`: the refresh token travels in the JSON body instead of a cookie (the app keeps it in secure storage); Google reuses the desktop hand-off | `isMobile` in `auth.controller.ts`; `docs/mobile.md` §4 |
 | Forgotten password | No email yet: the admin runs `npm run reset-link -- email` and replies with a one-hour, one-use link; using it sets the password and signs out every device | `db/reset-link.ts`, `usePasswordReset` |
 | Delete the account | `DELETE /api/me` asks for the password again (403, not 401, when wrong) | `controllers/me.controller.ts` |
-| Rate limits | 10 per 15 minutes per IP on login, register, reset and delete; refresh 60 per 15 minutes per session (the token's hash) under a ceiling of 600 per IP; `trust proxy` = 2 in production so the IP is the visitor's | `middlewares/rate-limit.middleware.ts` |
+| Rate limits | 30 per 15 minutes per IP on login, register, reset and delete (10 until 29 Nov 2026); refresh 60 per 15 minutes per session (the token's hash) under a ceiling of 600 per IP; `trust proxy` = 2 in production so the IP is the visitor's | `middlewares/rate-limit.middleware.ts` |
 
 Every reason and alternative: `docs/backend-design.md` §4 "Auth" and §8 "Security".
 

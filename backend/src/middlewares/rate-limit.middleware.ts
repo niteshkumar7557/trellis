@@ -49,12 +49,18 @@ export function makeLimiter(
 // guess. One limiter per route, because one instance keeps one count: shared, a student
 // who registered and then mistyped their password twice would be counted three times.
 // (The one exception: GET /api/auth/google reuses loginLimiter; see auth.routes.ts.)
-export const registerLimiter = makeLimiter(10, 15 * MINUTE);
-export const loginLimiter = makeLimiter(10, 15 * MINUTE);
-export const resetLimiter = makeLimiter(10, 15 * MINUTE);
+//
+// 30, not 10 (owner, 29 Nov 2026): a class signing up together on one campus Wi-Fi shares
+// one public address, and at 10 the 11th student waited 15 minutes. 30 guesses per 15
+// minutes per address is still far too slow to guess a password (bcrypt, 8+ characters).
+// The fuller fix, counting per address AND email, is in backend-design.md §12.
+const AUTH_ATTEMPTS = 30;
+export const registerLimiter = makeLimiter(AUTH_ATTEMPTS, 15 * MINUTE);
+export const loginLimiter = makeLimiter(AUTH_ATTEMPTS, 15 * MINUTE);
+export const resetLimiter = makeLimiter(AUTH_ATTEMPTS, 15 * MINUTE);
 
 /** Deleting the account checks the password again, so it is a guess like a login. */
-export const deleteAccountLimiter = makeLimiter(10, 15 * MINUTE);
+export const deleteAccountLimiter = makeLimiter(AUTH_ATTEMPTS, 15 * MINUTE);
 
 /**
  * Helper messages, per STUDENT (not per address: a class on one Wi-Fi shares an address).
