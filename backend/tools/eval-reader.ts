@@ -78,7 +78,7 @@ async function main() {
   console.log("\n");
 
   const pass = rows.filter((r) => r.ok).length;
-  console.log(`GLM 5 (${config.ai.reader_model}): ${pass} of ${rows.length} right (${Math.round((pass / rows.length) * 100)}%).`);
+  console.log(`${config.ai.reader_model}: ${pass} of ${rows.length} right (${Math.round((pass / rows.length) * 100)}%).`);
   const live = rows.filter((r) => r.liveOk).length;
   console.log(`As the helper would answer (the model within ${config.ai.timeout_ms} ms, else the rules): ${live} of ${rows.length}.`);
   const paths = [...new Set(EVAL_CASES.map((e) => e.path))];
