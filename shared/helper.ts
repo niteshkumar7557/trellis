@@ -132,8 +132,10 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
     return reading("explain", text, { topicIds: named, bigId: found.bigId });
   }
 
+  // A report on a topic outranks a guide entry: "went through threads… why does it keep
+  // running?" is a check-in with a question, not a question about Trellis (QA H8).
   const faq = helpTopicIn(text);
-  if (faq) return reading("app_help", text, { help: faq });
+  if (faq && !(outcome && found.topicId)) return reading("app_help", text, { help: faq });
 
   if (WHY_STUCK.test(text)) return reading("why_stuck", text);
   if (SKIP.test(text)) return reading("skip", text, { topicIds: named, bigId: found.bigId });
@@ -143,11 +145,14 @@ export function readByRules(rawText: string, ctx: HelperContext): Reading {
     // drop any subtopic matched only by a keyword, so the reply asks which one.
     const vague = found.bigId !== null && !found.named;
     const why = reasonIn(text);
+    // "…but why do animations keep running?" is something still unclear: a "hard" note,
+    // never "felt easy".
+    const kind = why && /\?\s*$/.test(why) ? "hard" : why ? readKind(why, QUESTION[outcome].kind) : "easy";
     return reading("report", text, {
       topicIds: vague ? [] : named,
       bigId: found.bigId,
       outcome,
-      experiences: why ? [{ kind: readKind(why, QUESTION[outcome].kind), text: why, line: tidy(why) }] : [],
+      experiences: why ? [{ kind, text: why, line: tidy(why) }] : [],
     });
   }
 
@@ -461,14 +466,15 @@ function whyStuck(ctx: HelperContext): Reply {
 // The real helper gets this as a short guide in its instructions, so it never invents features.
 
 // Keyed, so a Reading can name the entry (GLM 5 picks one of these keys; the rules match `when`).
-// Checked in this order: the first match wins.
+// Checked in this order: the first match wins. Whole words (\b), or "blocked" matches
+// "locked" and a check-in about a blocked thread gets the big-topics text (QA H8).
 const GUIDE = {
-  faded: { when: /(faded|pale|grey|gray|see.?through)/i, say: "Faded topics aren't needed for your goal. They're not unimportant, just skippable for what you chose." },
-  dashed: { when: /(dashed|dotted)/i, say: "A dashed border means the topic is optional inside its big topic." },
-  big_topics: { when: /(big topic|closed|locked|hidden|opens?|reveal|look inside)/i, say: "Your map starts with big topics. Each one opens into its smaller topics when you reach it: when the next topic is inside, when you tell me about one of them, or when you press Look inside now." },
+  faded: { when: /\b(faded|pale|grey|gray|see.?through)\b/i, say: "Faded topics aren't needed for your goal. They're not unimportant, just skippable for what you chose." },
+  dashed: { when: /\b(dashed|dotted)\b/i, say: "A dashed border means the topic is optional inside its big topic." },
+  big_topics: { when: /\b(big topics?|closed|locked|hidden|opens?|reveal(s|ed)?|look inside)\b/i, say: "Your map starts with big topics. Each one opens into its smaller topics when you reach it: when the next topic is inside, when you tell me about one of them, or when you press Look inside now." },
   goal: { when: /(change|switch).*(goal)|goal.*(change|switch)/i, say: "Use the goal menu next to the subject name at the top of the map. Your progress stays; only what counts as skippable changes." },
   prompts: { when: /(prompt).*(work|made|built|come from)|how.*prompt/i, say: "Each prompt is put together from three things: the topics you know around it, what you've told me about how things went, and fixed instructions for your AI. No AI writes it." },
-  data: { when: /(delete|erase|remove).*(data|everything|account)|export/i, say: "Settings has Export and Delete everything. Single check-ins and notes can be changed or deleted on the Check-ins page." },
+  data: { when: /(delete|erase|remove).*(data|everything|account)|\bexport\b/i, say: "Settings has Export and Delete everything. Single check-ins and notes can be changed or deleted on the Check-ins page." },
   theme: { when: /(dark|light) (mode|theme)|theme/i, say: "The theme follows your system. You can pick light or dark in Settings, or with the button at the top right." },
   what_you_do: { when: /(what can you do|help me|how do i use|what do you do)/i, say: "Tell me what you studied and how it went, and I'll update your map once you confirm. I can also tell you what's next, whether you can skip something, why you might be stuck, and give you a prompt for any topic." },
 } satisfies Record<string, { when: RegExp; say: string }>;

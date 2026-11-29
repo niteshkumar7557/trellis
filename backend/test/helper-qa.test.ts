@@ -135,3 +135,14 @@ describe("H5: 'Nothing to add' answers the question, it doesn't ask it again", (
     expect(cardTopics(reply)).toEqual(["mg-compound"]);
   });
 });
+
+describe("H8: a check-in that also asks a question gets a card, not the guide's text", () => {
+  it("'blocked' no longer matches the big-topics guide entry ('locked')", () => {
+    const c = ctx("react-native");
+    const said = "went through js and ui threads today, but why do reanimated animations keep running while js is blocked?";
+    const r = readByRules(said, c);
+    expect(r.path).not.toBe("app_help");
+    const reply = replyFor(r, c);
+    expect(reply.text).not.toMatch(/Your map starts with big topics/);
+  });
+});
