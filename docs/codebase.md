@@ -112,7 +112,7 @@ the frontend compiles it as source (`experimental.externalDir` in `next.config.t
    └── the rest → web  (Next.js, frontend/)
                   │
         ┌─────────┼──────────────────────────┐
-     Postgres   Amazon Bedrock (GLM 5)       S3 (nightly backups)
+     Postgres   Amazon Bedrock (Mistral Large 3)       S3 (nightly backups)
      accounts,  called only by the API,      kept 14 days
      records    once per typed message
 ```
@@ -166,7 +166,7 @@ It produces a **proposal** (shown as a confirm card); only the student pressing 
 creates check-ins and experiences, and there's **Undo** after. Even the topic panel's
 Got it / Partly / Stuck buttons go through the helper.
 
-**5. The AI only reads.** When a student *types* to the helper, one call to **GLM 5 on
+**5. The AI only reads.** When a student *types* to the helper, one call to **Mistral Large 3 on
 Amazon Bedrock** turns the message into a small typed object (a `Reading`: which topic, how
 it went, what they said). The reply, the statuses, "next", "skip" and "why stuck" are all
 our own code. If the model is off, slow, broken or over budget, a keyword reader produces
@@ -360,7 +360,7 @@ A typed message, `POST /api/helper/:subjectId/messages {text}`
 3. **Read** the message into a `Reading`:
    - `readByModel()` (`src/ai/reader.ts`) → `callForJson()` (`src/ai/bedrock.ts`):
      **reserve** the worst-case cost in `ai_calls` under a Postgres advisory lock (a limit
-     reached → no call), **call** GLM 5 on Bedrock (JSON schema, temperature 0, 6-second
+     reached → no call), **call** the model on Bedrock (JSON schema, temperature 0, 6-second
      timeout, one attempt), **settle** the real cost. The reply is checked with zod and
      against the map (`checkReading`). Anything wrong → `null`.
    - `null` → `readByRules()` (`shared/helper.ts`), the keyword reader.

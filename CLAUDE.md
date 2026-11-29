@@ -60,11 +60,14 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
   goals "Use Redis in my app", new "Run Redis in production", "All of Redis". Retired id:
   `rd-commander`. The roadmap.sh credit is gone (`Subject.source`, `SOURCE`,
   `fromRoadmapSh`). Record: `docs/subjects/redis.md`.
-- **On hold (owner, 30 Nov 2026): switching the helper's model.** Branch
-  `test/glm-guidance-eval` (not merged): `npm run ai:eval` measures a Bedrock model on 72
-  phrasings; GLM 5 read 67 (93%) on the first run; the branch also fixes what that run
-  found. The owner asked for the list of models this account can call (48 of 79 in Sydney;
-  every Claude and GPT-5/6 model is unavailable on the free plan) and will pick one.
+- **The helper's model is Mistral Large 3 (30 Nov 2026): merged into `main` with a merge
+  commit, pushed and released.** Measured with `npm run ai:eval` (72 phrasings, `backend/tools/`):
+  Mistral Large 3 70 right, 2.6 s median, 3.5 s worst, about $0.0016 a message; GLM 5 67,
+  $0.003; DeepSeek V3.2 69, $0.0020; Qwen3 235B 62 with 8 unusable replies. The owner chose
+  it "due to its results and cost", so each student gets about 37 AI-read messages a day
+  instead of 20. The code's default model and prices changed (`config/index.ts`); the
+  server's IAM role now allows only this model. Of the 79 models in Sydney this account can
+  call 48; every Claude and GPT-5/6 model is unavailable on the free plan.
 - **Helper guidance (29 Nov 2026): merged into `main` with a merge commit, pushed and
   released.** Branch `feature/helper-guidance` built `team-tasks/helper-guidance.md` scope
   A to E: the helper answers what a topic needs, what it unlocks, whether the map has it
@@ -73,8 +76,8 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
   paths and a `query` field; still one GLM 5 call per typed message, which only classifies;
   every reply comes from `replyFor()`. New `topics` and `offmap` cards on the web and in
   the Android app (APK 1.0.1 released on trellis-android, 29 Nov 2026). Owner's decisions: summary for "what is X" yes,
-  mistakes in the chat no, minutes always "about". **Not measured:** GLM 5's accuracy on
-  the new paths (the plan's ~$0.25 Bedrock run). Counts: backend `npm test` 461,
+  mistakes in the chat no, minutes always "about". Measured since: see the
+  model switch above. Counts: backend `npm test` 461,
   `npm run test:integration` 105; mobile `npm test` 72. Next: the Redis redesign.
 - **QA follow-up (29 Nov 2026): merged into `main` with merge commits, pushed and
   released.** Three branches:
@@ -312,9 +315,12 @@ the docs in step. If a day slips, cut M5 first, then M6.3.
   - A "was hard" note stays **while its topic is not done** (there is no use counter).
   - The instructions tell the AI not to remind the student of past mistakes, and to end
     with two lines the student can paste back.
-- **AI only reads helper messages:** one **GLM 5** call on **Amazon Bedrock** (Sydney, `ap-southeast-2`) per
-  typed message; taps call no model; the rule-based reader is the fallback. **No Jev, no
-  DeepSeek, no OpenRouter.**
+- **AI only reads helper messages:** one **Mistral Large 3** call on **Amazon Bedrock** (Sydney,
+  `ap-southeast-2`) per typed message; taps call no model; the rule-based reader is the
+  fallback. **No Jev, no OpenRouter.** The model was GLM 5 until 30 Nov 2026; the owner
+  switched "due to its results and cost" (`npm run ai:eval`: 70 of 72 vs 67, $0.0016 a
+  message vs $0.003). A model is chosen by measuring it with `npm run ai:eval`, never by
+  reputation; the server's IAM role allows only the model in use (`docs/aws.md` §6).
 - **AI limits (14 Nov 2026):** each account has a daily and a weekly allowance, counted in
   money and across all its subjects; the whole site has a daily one, which is what caps
   the bill.

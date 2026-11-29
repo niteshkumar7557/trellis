@@ -39,7 +39,9 @@ describe("config", () => {
     expect(config.refresh_token_days).toBe(60);
     expect(config.public_url).toBe("http://localhost:3000");
     expect(config.ai.provider).toBe("off"); // no AWS needed unless asked for
-    expect(config.ai.reader_model).toBe("zai.glm-5");
+    expect(config.ai.reader_model).toBe("mistral.mistral-large-3-675b-instruct");
+    expect(config.ai.price_in_per_m).toBe(0.515);
+    expect(config.ai.price_out_per_m).toBe(1.545);
     expect(config.ai.timeout_ms).toBe(6000);
     // The spending limits (backend-design.md §5): the site's day, an account's day and week.
     expect(config.ai.daily_budget_usd).toBe(0.5);

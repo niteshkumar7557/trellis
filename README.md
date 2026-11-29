@@ -18,7 +18,7 @@ can't: it knows the shape of the subject and your history inside it.
 **Status:** v1 is built and live at
 [trellis.niteshkumar.xyz](https://trellis.niteshkumar.xyz) (AWS, Sydney, behind
 CloudFront; `docs/aws.md`). Accounts (email and password, Google), each student's record,
-the helper (GLM 5 on Amazon Bedrock reads typed messages, with rules as the fallback and a
+the helper (Mistral Large 3 on Amazon Bedrock reads typed messages, with rules as the fallback and a
 daily and weekly AI allowance per account), and an Easy / Medium / Hard rating on every
 topic. Signed-out visitors get a demo on a sample student. Testing with real users starts
 18 Nov 2026.
@@ -76,7 +76,7 @@ New to the code? Start with [`docs/README.md`](docs/README.md) (the reading orde
 | Frontend | Next.js 16, Tailwind 4, GSAP. The map is laid out with dagre and drawn in SVG. |
 | Backend | Node.js, Express |
 | Data | Postgres for accounts and every student's record; the topic graph is TypeScript files in `shared/data`, which the API reads in memory |
-| AI | Only in the helper chat: GLM 5 on Amazon Bedrock reads each typed message when it is turned on (`AI_PROVIDER=bedrock`), within spending limits (each account's for the day and the week, shown to the student as a percentage; the whole site's for the day); a rule-based reader is the fallback and the default |
+| AI | Only in the helper chat: Mistral Large 3 on Amazon Bedrock reads each typed message when it is turned on (`AI_PROVIDER=bedrock`), within spending limits (each account's for the day and the week, shown to the student as a percentage; the whole site's for the day); a rule-based reader is the fallback and the default |
 | Infra | AWS (Sydney, the free plan's region) behind CloudFront, which caches pages near India: one EC2 server running Docker Compose behind Caddy (`deploy/`); backups in S3 |
 
 ## Run it locally

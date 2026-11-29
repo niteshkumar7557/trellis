@@ -2,7 +2,7 @@
 // It matches topic names and keywords as whole words, and a few phrases for the outcome.
 //
 // This is the reader that always works: the demo runs only this, and the backend falls
-// back to it whenever GLM 5 on Bedrock can't read a message (the AI is off, slow, failed,
+// back to it whenever the model on Bedrock can't read a message (the AI is off, slow, failed,
 // sent something unusable, or a spending limit is reached; docs/backend-design.md §5).
 // Either way the student confirms everything before it is saved.
 
@@ -82,7 +82,7 @@ export function readKind(text: string, asked: "easy" | "hard" | "clicked"): "eas
 const FILLER = /\b(lol|lmao|idk|tbh|ngl|um+|uh+|like,|basically|honestly|kinda|sorta)\b/gi;
 
 /**
- * A clean one-line version for prompts. When GLM 5 reads a message it writes this line
+ * A clean one-line version for prompts. When the model reads a message it writes this line
  * itself; the rules, and the server when a student edits a note, make it here.
  */
 export function tidy(text: string): string {

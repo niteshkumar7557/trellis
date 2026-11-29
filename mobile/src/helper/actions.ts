@@ -1,5 +1,5 @@
 // The helper's requests (the live half of the web's useHelper.ts). The server runs the
-// helper (backend-design.md §5): it reads the message (GLM 5, or the rules in basic mode),
+// helper (backend-design.md §5): it reads the message (a model on Bedrock, or the rules in basic mode),
 // replies, and proposes; the phone only sends and applies the answers.
 //
 // Written as plain functions that are GIVEN `post` and `dispatch`, rather than a hook that

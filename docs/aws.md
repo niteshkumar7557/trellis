@@ -32,7 +32,7 @@ free plan · 4 The server and its address · 5 Bedrock · 6 Deploy and secrets �
    │  Instance role: lets the server call Bedrock, S3, ECR and Parameter Store         │
    └──────┬───────────────────┬──────────────────────┬─────────────────┬───────────────┘
           ▼                   ▼                      ▼                 ▼
-   Bedrock (GLM 5)     S3 (nightly backups)   ECR (the images)   Parameter Store (secrets)
+   Bedrock (Mistral)   S3 (nightly backups)   ECR (the images)   Parameter Store (secrets)
 
  DNS: GoDaddy (niteshkumar.xyz) ─ NS for "trellis" ─► Route 53 zone trellis.niteshkumar.xyz
         trellis.niteshkumar.xyz         → alias to the CloudFront distribution
@@ -47,7 +47,7 @@ free plan · 4 The server and its address · 5 Bedrock · 6 Deploy and secrets �
 | Route 53 | DNS for the subdomain | $0.50 |
 | CloudFront | Caches the site at edges in India; HTTPS for visitors | $0 (inside the always-free 1 TB and 10 million requests a month) |
 | ACM | CloudFront's certificate | free |
-| Bedrock | GLM 5 reads helper messages (about $0.0019 each when measured on 14 Nov; about $0.003 since the 15 Nov subjects, §5) | $1 to $3 typical; capped at $15 |
+| Bedrock | Mistral Large 3 reads helper messages (about $0.0016 each, measured 30 Nov 2026; GLM 5 cost about $0.003, §5) | $1 to $3 typical; capped at $15 |
 | S3 | Database backups | under $0.10 |
 | ECR | Stores the two Docker images | under $0.10 |
 | IAM, Systems Manager, Budgets | Permissions, secrets, shell access, alerts | free |
@@ -366,13 +366,13 @@ be one more place where students' requests are stored).
 
 | | |
 |---|---|
-| Model | GLM 5 by Z.AI, model id `zai.glm-5` |
-| Region | **`ap-southeast-2` (Sydney)**, beside the server (14 Nov 2026; §3 "Regions"). It runs in-region; there is no cross-region profile for this model. GLM 5 is also active in Mumbai on this account (Bedrock is one of the few things the free plan allows there), but nothing gains from splitting the regions |
+| Model | **Mistral Large 3** by Mistral AI, model id `mistral.mistral-large-3-675b-instruct` (since 30 Nov 2026; GLM 5, `zai.glm-5`, before). The default lives in `backend/src/config/index.ts`; production sets no `READER_MODEL` |
+| Region | **`ap-southeast-2` (Sydney)**, beside the server (14 Nov 2026; §3 "Regions"). It runs in-region (on-demand), no cross-region profile |
 | API | Converse, with structured output (a JSON schema). It does not support tool calling on this API |
-| Price in Sydney | $1.03 per million input tokens, $3.30 per million output tokens (standard tier; AWS Price List API, 14 Nov 2026). Mumbai is $1.20 and $3.84 |
-| A helper message | **Measured** (23 real calls, 14 Nov 2026): about 1,680 tokens in and 40 to 120 out, **about $0.0019**, 2.3 seconds on average from India. No reasoning block. **Since 15 Nov** the subjects' topic lists are longer, so expect about 2,100 to 2,700 tokens in and **about $0.003** (estimated 17 Nov from the instructions' size; re-measure from `ai_calls`, `backend-design.md` §5 "Cost limits") |
+| Price in Sydney | Mistral Large 3: $0.515 per million input tokens, $1.545 per million output tokens (standard tier; AWS Price List API, 30 Nov 2026). GLM 5 was $1.03 and $3.30 |
+| A helper message | **Measured** (`npm run ai:eval`, 73 calls, 30 Nov 2026): about 2,900 tokens in and 60 out, **about $0.0016**, 2.6 seconds median and 3.5 at worst, no unusable reply. GLM 5 on the same set: about $0.003, 3.7 s median, 11 s at worst |
 | Access | **Confirmed by a real call on 14 Nov 2026.** Enabled on first use; no request form. Z.AI models are not sold through AWS Marketplace, which is where credit problems with third-party models usually come from |
-| Permission | The server's role may call `bedrock:InvokeModel` on this one model only |
+| Permission | The server's role may call `bedrock:InvokeModel` on this one model only. **Switching models means changing that permission first** (§6): allow both, release, check, then remove the old one |
 | Privacy | Bedrock does not use prompts to train models and does not share them with the model's maker. Re-read AWS's Bedrock data protection page before repeating this claim anywhere new |
 
 **Structured output compiles the schema on first use** (up to about 90 seconds, then
@@ -380,8 +380,12 @@ cached for 24 hours). The server keeps it warm with a tiny call at start and eve
 logged in `ai_calls` as `warmup` (`backend-design.md` §5). These calls cost about $0.004 a
 day.
 
-**Why GLM 5 on Bedrock:** it runs inside the same AWS account, on the same credits, in the
-same region as the users, with no second company and no second bill.
+**Why Bedrock:** it runs inside the same AWS account, on the same credits, in the same
+region as the server, with no second company and no second bill. **Why Mistral Large 3**
+(owner, 30 Nov 2026, "due to its results and cost"): measured against GLM 5, DeepSeek V3.2
+and Qwen3 235B on the same 72 phrasings; the numbers are in `design.md` §16. Choosing
+again: `AI_PROVIDER=bedrock READER_MODEL=<id> READER_PRICE_IN_PER_M=… READER_PRICE_OUT_PER_M=… npm run ai:eval`
+on a laptop (about $0.05 to $0.25 a model, counted in the local `ai_calls`).
 
 **Before turning the AI on, prove it with one real call** from the Trellis account: the
 Bedrock console's playground, or the helper itself with `AI_PROVIDER=bedrock` on a laptop
@@ -406,7 +410,7 @@ One IAM role, attached to the server, with only what the server needs:
 | Permission | On | For |
 |---|---|---|
 | `AmazonSSMManagedInstanceCore` (AWS's managed policy) | | Session Manager shell and commands |
-| `bedrock:InvokeModel` | the `zai.glm-5` model in `ap-southeast-2` | The helper |
+| `bedrock:InvokeModel` | the `mistral.mistral-large-3-675b-instruct` model in `ap-southeast-2` (statement `Helper` of the inline policy `trellis-server`) | The helper |
 | `s3:PutObject`, `s3:GetObject`, `s3:ListBucket` | the backup bucket only | Backups and restores |
 | `ecr:GetAuthorizationToken`, `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`, `ecr:BatchCheckLayerAvailability` | the two Trellis repositories | Pulling images |
 | `ssm:GetParametersByPath` | `/trellis/prod/*` | Reading secrets at deploy (`deploy/env-from-ssm.sh`) |

@@ -119,7 +119,7 @@ export interface Experience {
   kind: ExperienceKind;
   /** Exactly what the student said. They can see, edit and delete it. */
   text: string;
-  /** A clean one-line version for prompts: written by GLM 5 when it read the message, else by tidy() in parse.ts. */
+  /** A clean one-line version for prompts: written by the model reader when it read the message, else by tidy() in parse.ts. */
   line: string;
   messageId?: string;
 }

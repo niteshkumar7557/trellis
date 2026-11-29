@@ -1,4 +1,4 @@
-// Measures GLM 5 on the helper's evaluation set (tools/guidance-eval.ts): every phrasing is
+// Measures a Bedrock model (READER_MODEL) on the helper's evaluation set (tools/guidance-eval.ts): every phrasing is
 // sent to Bedrock once, exactly as the helper sends a typed message, and the Reading it
 // gives is turned into the reply by replyFor(). A case passes when the path is right and
 // the reply contains its `says` text.

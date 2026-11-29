@@ -5,7 +5,7 @@
 // Two readers use it:
 //   - test/helper-guidance.test.ts runs every case not marked `modelOnly` through the rules,
 //     on every `npm test`;
-//   - tools/eval-reader.ts sends every case to GLM 5 on Bedrock once, to measure the model
+//   - tools/eval-reader.ts sends every case to the configured model on Bedrock once, to measure the model
 //     (npm run ai:eval; about 80 calls, about $0.25).
 // Some phrasings are marked `modelOnly`: free wording the rules were never meant to read,
 // which is exactly why the model is there.

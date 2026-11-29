@@ -19,7 +19,7 @@ choice are in those files.
 | Testing | Vitest + supertest (backend); Vitest + Playwright for the desktop app; Jest (`jest-expo`) + React Native Testing Library for the Android app; the frontend has no test runner |
 | Auth | JWT access tokens (`jsonwebtoken`, HS256, 15 minutes) + database-backed refresh tokens in an httpOnly cookie (60 days, sliding), bcrypt (cost 12) |
 | Sign-in with Google | OAuth 2 authorization code flow on the server, `google-auth-library` |
-| AI | **GLM 5 on Amazon Bedrock** in Sydney (`@aws-sdk/client-bedrock-runtime`, the Converse API with structured output), one call per typed helper message; the rule-based reader is the fallback |
+| AI | **Mistral Large 3 on Amazon Bedrock** in Sydney (`@aws-sdk/client-bedrock-runtime`, the Converse API with structured output), one call per typed helper message; the rule-based reader is the fallback |
 | Rate limiting | `express-rate-limit` (in memory; correct for one server) |
 | Security headers | `helmet`; no CORS (one origin) |
 | Logging | `console.*` to stdout, kept and rotated by Docker. **No per-request log** (pino was planned and not built; `backend-design.md` §8) |
@@ -56,7 +56,7 @@ choice are in those files.
 
 | Was planned | Why it went |
 |---|---|
-| OpenRouter, Jev (TypeSafe AI), DeepSeek | Replaced by one GLM 5 call on Bedrock (design.md §16) |
+| OpenRouter, Jev (TypeSafe AI), DeepSeek | Replaced by one Mistral Large 3 call on Bedrock (GLM 5 until 30 Nov 2026) (design.md §16) |
 | Cloudflare Tunnel | Trellis is hosted on AWS with its own address |
 | Railway | Same |
 | pgAdmin in production | It contradicted the privacy promise (design.md §11) |

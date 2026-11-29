@@ -41,7 +41,7 @@ const reading = {
   stopReason: "end_turn",
   usage: { inputTokens: 1700, outputTokens: 120 },
 };
-const ONE_MESSAGE = costUsd(1700, 120); // $0.002147
+const ONE_MESSAGE = costUsd(1700, 120); // $0.001061 at Mistral Large 3's prices
 
 const say = (text: string, who = ada) => request(app).post(URL).set(who.auth).send({ text });
 const readBy = async (who = ada) =>
@@ -89,10 +89,11 @@ describe("a typed message under the limits", () => {
     expect(res.status).toBe(201);
     expect(send).toHaveBeenCalledTimes(1);
     expect(await readBy()).toBe("model");
-    // $0.002147 of $0.06 a day is 4%; of $0.25 a week, 1%.
+    // $0.001061 of $0.06 a day is 2%; of $0.25 a week, 0.4%, shown as 1 (anything spent
+    // shows at least 1%).
     expect(res.body.usage).toEqual({
       on: true,
-      day: { usedPct: 4, resetsAt: expect.stringMatching(/T00:00:00\.000Z$/) },
+      day: { usedPct: 2, resetsAt: expect.stringMatching(/T00:00:00\.000Z$/) },
       week: { usedPct: 1, resetsAt: expect.stringMatching(/T00:00:00\.000Z$/) },
       basic: null,
     });
@@ -167,11 +168,13 @@ describe("at a limit", () => {
     // Bedrock takes about 2 seconds, so a burst really does overlap: hold each fake call
     // open long enough for all ten requests to arrive while the first is still running.
     send.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(reading), 400)));
-    // $0.057 used. The first message passes ($0.057 is under $0.06) and reserves about
-    // $0.0043 while it runs, which takes the pending total past the limit. So the other
-    // nine see no room and are read by the rules: one model call for ten messages.
-    // Without the reservation all ten would have seen $0.057 and been sent.
-    await spent(0.057);
+    // $0.059 used. The first message passes ($0.059 is under $0.06) and reserves about
+    // $0.0022 while it runs (its worst case at Mistral Large 3's prices), which takes the
+    // pending total past the limit. So the other nine see no room and are read by the
+    // rules: one model call for ten messages. Without the reservation all ten would have
+    // seen $0.059 and been sent. (At GLM 5's prices the reservation was $0.0043, so
+    // $0.057 was enough; at $0.057 now, two would fit.)
+    await spent(0.059);
     const burst = await Promise.all(Array.from({ length: 10 }, (_, i) => say(`what's next? ${i}`)));
     expect(burst.every((r) => r.status === 201)).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);

@@ -5,7 +5,7 @@
 //   - it asks one question about how it went, then proposes
 //   - it never explains a topic; it hands back a prompt
 // Reading a message (which topic, how it went) is separate from replying to it; see
-// "the Reading" below. The backend reads typed messages with GLM 5 when it can (M5) and
+// "the Reading" below. The backend reads typed messages with a model on Bedrock when it can (M5) and
 // with readByRules() otherwise; the replies always come from replyFor().
 
 import { bigOf, goalsOf, isBig, kids, subjectById, subjects, topicById } from "./data";
@@ -69,7 +69,7 @@ const QUESTION: Record<"stuck" | "partly" | "got" | "unstuck", { text: string; k
 //
 //   1. READ it into a Reading: which path, which topics, how it went, what they said.
 //      readByRules() does it with keywords. The backend's model reader (M5) fills the
-//      same shape from a GLM 5 call, and falls back to readByRules() when that fails.
+//      same shape from a model call, and falls back to readByRules() when that fails.
 //   2. REPLY with replyFor(reading, ctx). Everything that decides what the student is
 //      told (next topic, skip or not, suspects) happens here, from shared/graph.ts.
 //
@@ -925,7 +925,7 @@ export function planFor(budget: number, goal: Goal, statuses: Map<string, Status
 // ---------------------------------------------------------------- how Trellis works
 // The real helper gets this as a short guide in its instructions, so it never invents features.
 
-// Keyed, so a Reading can name the entry (GLM 5 picks one of these keys; the rules match `when`).
+// Keyed, so a Reading can name the entry (the model picks one of these keys; the rules match `when`).
 // Checked in this order: the first match wins. Whole words (\b), or "blocked" matches
 // "locked" and a check-in about a blocked thread gets the big-topics text (QA H8).
 const GUIDE = {
@@ -941,7 +941,7 @@ const GUIDE = {
 
 export type HelpTopic = keyof typeof GUIDE;
 export const HELP_TOPICS = Object.keys(GUIDE) as HelpTopic[];
-/** What a guide entry says. The model reader lists these, so GLM 5 can pick the key that answers. */
+/** What a guide entry says. The model reader lists these, so the model can pick the key that answers. */
 export const helpText = (key: HelpTopic): string => GUIDE[key].say;
 
 function helpTopicIn(text: string): HelpTopic | null {
@@ -963,7 +963,7 @@ export function skipsModel(text: string, ctx: HelperContext): boolean {
 /**
  * The question the helper just asked and is waiting on, if any: the helper message before
  * the student's latest one (or the latest message, when the student hasn't answered yet).
- * The model reader shows it to GLM 5.
+ * The model reader shows it to the model.
  */
 export function pendingQuestion(ctx: HelperContext): ChatMessage["asks"] | null {
   const msgs = ctx.messages;

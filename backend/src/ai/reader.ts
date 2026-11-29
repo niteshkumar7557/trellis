@@ -1,4 +1,5 @@
-// The model reader: a student's typed message → a Reading, through one GLM 5 call
+// The model reader: a student's typed message → a Reading, through one model call on
+// Bedrock (Mistral Large 3 since 30 Nov 2026, GLM 5 before; config.ai.reader_model)
 // (docs/backend-design.md §5).
 //
 //   readByModel(text, ctx, userId) → Reading | null
@@ -232,7 +233,7 @@ export function checkReading(raw: unknown, said: string, subjectId: SubjectId): 
 // ---------------------------------------------------------------- the call
 
 /**
- * A typed message, read by GLM 5. null: read it with the rules instead.
+ * A typed message, read by the model. null: read it with the rules instead.
  *
  * The spending limits are not checked here: callForJson() checks them in the same step
  * that reserves the call's cost (bedrock.ts), so there is no gap between "is there room?"

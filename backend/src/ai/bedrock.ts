@@ -82,7 +82,7 @@ export function errorCode(err: unknown, timedOut: boolean): string {
   }
 }
 
-/** The text of the reply. GLM 5 may send a reasoning block first, so find the text one. */
+/** The text of the reply. A model may send a reasoning block first, so find the text one. */
 function replyText(out: ConverseCommandOutput): string | null {
   for (const block of out.output?.message?.content ?? []) {
     if (typeof block.text === "string") return block.text;
