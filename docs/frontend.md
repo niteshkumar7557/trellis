@@ -468,8 +468,8 @@ root (`frontend/Dockerfile`, `frontend/Dockerfile.dockerignore`), so it can copy
     calls the store's `requestSubject` with `"<Subject> topic: <words>"` (the same
     `subject_requests` table as /start; demo mode saves nothing). "Asked" is kept only until
     a reload.
-  - The Android app (`mobile/src/helper/Thread.tsx`) doesn't draw these yet; it shows the
-    reply's text, which always names the topics.
+  - The Android app draws both too (`mobile/src/helper/GuideCards.tsx`); an app from
+    before 29 Nov 2026 shows only the reply's text, which always names the topics.
 
 ### Prompts (design.md §9; `shared/prompt.ts`)
 

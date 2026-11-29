@@ -1,9 +1,9 @@
 // One message in the helper's thread, and its cards (the web's Chat.tsx Entry and Cards):
 // "Trellis" with the mark, or "You" on a quiet ground like a line in the margin; then the
-// text, any cards (confirm, prompt, choose) and, under the latest reply only, suggestion
+// text, any cards (confirm, prompt, choose, topics, offmap) and, under the latest reply only, suggestion
 // chips. Every reply is the server's; nothing here decides what Trellis says.
 
-import { topicById } from "@shared/data";
+import { subjectById, topicById } from "@shared/data";
 import { instructions } from "@shared/data/instructions";
 import { statusOf } from "@shared/graph";
 import { buildPrompt, chatGptUrl, claudeUrl } from "@shared/prompt";
@@ -20,6 +20,7 @@ import { Mark } from "@/ui/Mark";
 import { StatusMark } from "@/ui/Status";
 import { T } from "@/ui/Text";
 import { ConfirmCard } from "./ConfirmCard";
+import { OffMap, TopicsList } from "./GuideCards";
 import type { Helper } from "./useHelper";
 
 export function Entry({ role, at, children }: { role: ChatMessage["role"]; at: string | null; children: React.ReactNode }) {
@@ -69,6 +70,8 @@ export function Cards({ cards, message, helper }: { cards?: Card[]; message: Cha
             />
           );
         if (card.type === "prompt") return <PromptLine key={i} topicId={card.topicId} />;
+        if (card.type === "topics") return <TopicsCard key={i} topicIds={card.topicIds} />;
+        if (card.type === "offmap") return <OffMapCard key={i} query={card.query} />;
         if (card.type === "choose")
           return (
             <View key={i} style={styles.chips}>
@@ -108,6 +111,19 @@ export function Suggestions({ helper }: { helper: Helper }) {
       ))}
     </View>
   );
+}
+
+/** The topics card, wired to the store's statuses and the topic screen. */
+function TopicsCard({ topicIds }: { topicIds: string[] }) {
+  const { statuses } = useStore();
+  return <TopicsList topicIds={topicIds} statuses={statuses} onOpen={(id) => router.push({ pathname: "/topic/[id]", params: { id } })} />;
+}
+
+/** The off-map card, wired to the subject in view and the subject request (the web says "<Subject> topic: …" too). */
+function OffMapCard({ query }: { query: string }) {
+  const { subjectId, act } = useStore();
+  const name = subjectById.get(subjectId)?.name ?? subjectId;
+  return <OffMap query={query} subjectId={subjectId} onAsk={() => void act.requestSubject(`${name} topic: ${query}`.slice(0, 120))} />;
 }
 
 /** A prompt, folded to one line: copy or open it straight away, or open its topic. */

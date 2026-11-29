@@ -233,7 +233,7 @@ so logging out in Settings lands on Log in by itself, and no screen checks "am I
 | Switch | `(app)/switch.tsx` | A sheet from the map's header: the subjects you've started (or Add a subject) and the goal |
 | Search | `(app)/search.tsx` | Every topic in every subject, by name or keyword |
 | **Topic** (sheet) | `(app)/topic/[id].tsx` | Status, difficulty, Can skip / Don't skip with the reason, summary, the prompt (Copy, ChatGPT, Claude, Share), How did it go? (Got it / Partly / Stuck, through the helper), It needs / It unlocks with a small drawing, "may be why" when stuck, your notes, Look inside now |
-| **Helper** (tab) | `(app)/(tabs)/helper.tsx` | The thread for the current subject; confirm cards with Save, then Undo; "how did it go?"; suggestion chips; older messages on scroll |
+| **Helper** (tab) | `(app)/(tabs)/helper.tsx` | The thread for the current subject; confirm cards with Save, then Undo; "how did it go?"; suggestion chips; older messages on scroll. The answers to questions about the map (design.md §7, 29 Nov 2026) add a **topics** list (a tap opens the topic) and an **off-map** card (general prompt, "Ask for it to be added"): `src/helper/GuideCards.tsx`. Apps from before then show only the reply's text, which names the topics anyway |
 | **Check-ins** (tab) | `(app)/(tabs)/check-ins.tsx` | Every update and note by day; tap to edit, swipe left to delete |
 | **Settings** (tab) | `(app)/(tabs)/settings.tsx` | Name, theme, AI usage (percent and reset time), export, log out, delete account, the app's version and Check for updates |
 
