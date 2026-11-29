@@ -88,10 +88,15 @@ export function buildPrompt(
   else if (status === "learning") known.push(`I'm learning ${where} and I'm partway through ${topic.name}.`);
   else if (status === "done" || status === "know")
     known.push(`I'm learning ${where}. I've covered ${topic.name} and want to check I really understand it, not just recognise it.`);
+  // Shaky is "met it, not solid", not "new": it used to open with "Next I want to learn"
+  // (QA 29 Nov 2026).
+  else if (status === "shaky") known.push(`I'm learning ${where}. I've met ${topic.name} before, but I'm shaky on it: ${lower(topic.summary)}`);
   else known.push(`I'm learning ${where}. Next I want to learn ${topic.name}: ${lower(topic.summary)}`);
 
   const pre = needsOf(topic.id).map((id) => ({ t: topicById.get(id)!, s: statusOf(statuses, id) }));
-  const solid = pre.filter((p) => isFooting(p.s)).map((p) => p.t.name);
+  // The suspect is never "solid", even when it's marked done: the prompt would say "I'm
+  // comfortable with X… my real gap is X" (QA 29 Nov 2026).
+  const solid = pre.filter((p) => isFooting(p.s) && p.t.id !== suspect?.topic.id).map((p) => p.t.name);
   const shaky = pre.filter((p) => p.s === "shaky" || p.s === "learning" || p.s === "stuck").map((p) => p.t.name);
   const fresh = pre.filter((p) => p.s === "new").map((p) => p.t.name);
   if (solid.length) known.push(`I'm comfortable with ${list(solid)}.`);
@@ -111,7 +116,9 @@ export function buildPrompt(
     .filter((i) => !i.text.includes("{gap}") || suspect)
     .map((i) => fill(i.text));
   const own = [
-    ...(topic.mistakes.length ? [`Watch for the usual traps: ${list(topic.mistakes.map(lower))}.`] : []),
+    // Joined with "; ", not "and": a trap can contain a comma, and "a, so b and c" read as
+    // one trap (QA 29 Nov 2026).
+    ...(topic.mistakes.length ? [`Watch for the usual traps: ${topic.mistakes.map(lower).join("; ")}.`] : []),
     ...instructions.filter((i) => i.scope === "topic" && i.topicId === topic.id).map((i) => fill(i.text)),
   ];
   const base = instructions.filter((i) => i.scope === "base").map((i) => fill(i.text));

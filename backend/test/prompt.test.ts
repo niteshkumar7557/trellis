@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { topicById } from "@shared/data";
-import { experiencesFor } from "@shared/prompt";
+import { buildPrompt, experiencesFor } from "@shared/prompt";
 import type { Experience, Status } from "@shared/types";
 
 const flatList = topicById.get("rn-flatlist")!;
@@ -46,5 +46,31 @@ describe("experiencesFor", () => {
   it("puts the topic's own notes before the ones from underneath", () => {
     const mixed = [note("rn-state-updates", "clicked", 9), note("rn-flatlist", "hard", 1)];
     expect(ids(experiencesFor(flatList, mixed, learning))).toEqual(["rn-flatlist:hard:01", "rn-state-updates:clicked:09"]);
+  });
+});
+
+// QA 29 Nov 2026 §3 "Prompts".
+describe("buildPrompt: the QA's prompt findings", () => {
+  it("a shaky topic doesn't open with 'Next I want to learn'", () => {
+    const text = buildPrompt(flatList, new Map([["rn-flatlist", "shaky"]]), [], [], []).text;
+    expect(text).not.toMatch(/Next I want to learn/);
+    expect(text).toMatch(/I've met FlatList before, but I'm shaky on it/);
+  });
+
+  it("never says it's comfortable with the topic it calls the real gap", () => {
+    // Every prerequisite done, one with doubt (a hard note), so it is the suspect.
+    const below = ["rn-scrollview", "rn-jsx-lists", "rn-state-updates", "rn-view", "rn-components", "rn-js-modern", "rn-state"];
+    const statuses = new Map<string, Status>([...below.map((id) => [id, "done"] as [string, Status]), ["rn-flatlist", "stuck"]]);
+    const hard = note("rn-scrollview", "hard", 1);
+    const text = buildPrompt(flatList, statuses, [{ id: "c", topicId: "rn-flatlist", outcome: "stuck", at: "2026-11-05T00:00:00Z", text: "" }], [hard], []).text;
+    const gap = text.match(/my real gap is ([^.]+)\./)?.[1];
+    expect(gap).toBeDefined();
+    expect(text).not.toMatch(new RegExp(`comfortable with[^.]*${gap}`));
+  });
+
+  it("keeps each trap separate when one contains a comma", () => {
+    const tx = topicById.get("mg-transactions")!;
+    const text = buildPrompt(tx, new Map(), [], [], []).text;
+    expect(text).toMatch(/Watch for the usual traps: leaving out the session on one operation, so it runs outside the transaction; running transactions on a standalone server\./);
   });
 });
