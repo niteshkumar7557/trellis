@@ -36,6 +36,23 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     });
   }
 
+  // A Content-Type charset or a Content-Encoding express.json() can't read ("latin1",
+  // "x-foo"): the client's mistake, so 415, not a 500 (QA 29 Nov 2026).
+  if (bodyParserType === "charset.unsupported" || bodyParserType === "encoding.unsupported") {
+    return res.status(415).json({
+      error: { code: "unsupported_body", message: "Send the body as JSON in UTF-8, without an unusual Content-Encoding." },
+    });
+  }
+
+  // A write by an account that no longer exists. An access token is a JWT that lives 15
+  // minutes and isn't looked up (backend-design.md §4), so it outlives DELETE /api/me; the
+  // write then breaks the foreign key to users(id) (Postgres 23503). That's a dead
+  // session, not our bug: 401, so the client refreshes, finds the session gone too, and
+  // signs out. Only a foreign key to users counts: any other one breaking IS a bug.
+  if (isMissingUser(err)) {
+    return res.status(401).json({ error: { code: "unauthorized", message: "Please sign in again." } });
+  }
+
   if (err instanceof HttpError) {
     const error = { code: err.code, message: err.message, ...(err.details === undefined ? {} : { details: err.details }) };
     return res.status(err.status).json({ error });
@@ -46,4 +63,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   // file paths or other internals.
   console.error(err);
   res.status(500).json({ error: { code: "internal", message: "Something went wrong." } });
+}
+
+/** A pg error for a row whose user_id points at a deleted user (see errorHandler). */
+function isMissingUser(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const e = err as { code?: unknown; detail?: unknown };
+  return e.code === "23503" && typeof e.detail === "string" && /^Key \(user_id\)=.* is not present in table "users"/.test(e.detail);
 }

@@ -35,6 +35,14 @@ app.post("/nested", validateBody(z.object({ goal: z.object({ id: z.string() }) }
 app.get("/zod-inside", () => {
   z.object({ path: z.string() }).parse({});
 });
+// pg's error for a write whose user_id points at a deleted user, and for any other key.
+const fkError = (detail: string) => Object.assign(new Error("fk"), { code: "23503", detail });
+app.get("/user-gone", () => {
+  throw fkError('Key (user_id)=(7) is not present in table "users".');
+});
+app.get("/other-fk", () => {
+  throw fkError('Key (message_id)=(x) is not present in table "chat_messages".');
+});
 app.use(notFound);
 app.use(errorHandler);
 
@@ -109,5 +117,27 @@ describe("the error shape", () => {
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe("internal");
     log.mockRestore();
+  });
+});
+
+// QA 29 Nov 2026: these were 500s.
+describe("bodies and accounts that aren't our bug", () => {
+  it("answers 415 to a charset or Content-Encoding express.json() can't read", async () => {
+    const latin1 = await request(app).post("/echo").set("Content-Type", "application/json; charset=latin1").send('{"name":"a"}');
+    expect(latin1.status).toBe(415);
+    expect(latin1.body.error.code).toBe("unsupported_body");
+    const encoded = await request(app).post("/echo").set("Content-Type", "application/json").set("Content-Encoding", "x-foo").send('{"name":"a"}');
+    expect(encoded.status).toBe(415);
+  });
+
+  it("answers 401 when a write's user no longer exists (a deleted account's token)", async () => {
+    const res = await request(app).get("/user-gone");
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("unauthorized");
+  });
+
+  it("still answers 500 for any other broken foreign key: that one is a bug", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await request(app).get("/other-fk")).status).toBe(500);
   });
 });

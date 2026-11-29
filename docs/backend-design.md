@@ -483,11 +483,12 @@ Every error leaves the server in one shape:
 |---|---|---|
 | 400 | `invalid_request`, `invalid_json` | The body does not fit its schema, or names an id that is not in `shared/data` |
 | 400 | `reset_link_invalid` | A reset link that is unknown, expired or already used |
-| 401 | `unauthorized`, `invalid_credentials` | No valid token; wrong email or password |
+| 401 | `unauthorized`, `invalid_credentials` | No valid token, or a token whose account was deleted (its write breaks the foreign key to `users`, mapped in `errorHandler`; until 29 Nov 2026 that was a 500); wrong email or password |
 | 403 | `forbidden`, `wrong_password` | Signed in, but not allowed; the password given to delete the account is wrong or missing. 403, not 401, because the frontend answers every 401 by refreshing and retrying |
 | 404 | `not_found` | No such route or row (also when the row is someone else's) |
 | 409 | `email_taken`, `proposal_not_open` | The request conflicts with the current state |
 | 413 | `too_large` | Body over 100 KB |
+| 415 | `unsupported_body` | A Content-Type charset other than UTF-8, or a Content-Encoding `express.json()` can't read |
 | 429 | `rate_limited`, `daily_limit` | Too many requests |
 | 500 | `internal` | A bug or an outage on our side |
 
