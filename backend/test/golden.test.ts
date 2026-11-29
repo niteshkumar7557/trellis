@@ -45,7 +45,7 @@ describe("golden: the sample student", () => {
   it("5. has no Redis goal, and every Redis topic is still new", () => {
     expect(student.goals.some((g) => g.subjectId === "redis")).toBe(false);
     const redis = topicsOf("redis");
-    expect(redis).toHaveLength(129);
+    expect(redis).toHaveLength(138);
     expect(redis.every((t) => statusOf(statuses, t.id) === "new")).toBe(true);
   });
 });
