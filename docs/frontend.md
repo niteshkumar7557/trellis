@@ -496,7 +496,11 @@ A `useReducer` context with **two modes** (`mode`):
 | `live` | signed in | `GET /api/state` | the API; the reducer applies the server's answer |
 
 On load it tries one `POST /api/auth/refresh` (the refresh cookie). Success: live.
-Failure: demo. A refresh that fails later (signed out elsewhere) drops back to demo.
+A 401: demo. A 429, a 5xx or no answer is **not** signed out (QA 29 Nov 2026: a 429 used
+to show a signed-in student the sample student): the skeleton stays, the error bar says
+Trellis is busy, and the store asks again every 30 seconds (`refreshResultFor` in
+`lib/api.ts`, the same three outcomes as the Android app). A refresh that fails later
+drops back to demo only on a 401; a busy one fails that request with the "busy" message.
 
 State: `student, claims, checkIns, experiences, messages, moreMessages, promptTakes,
 subjectId, goalIds, opened, usage` (the AI allowance; `null` in demo mode), plus unsaved

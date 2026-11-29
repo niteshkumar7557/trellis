@@ -1168,7 +1168,7 @@ deploy (`docs/aws.md` §6). Secrets are never committed and never baked into an 
   |---|---|---|
   | `/api/auth/login`, `/register`, `/reset-password` | 10 per 15 minutes, each route counted on its own (except that `GET /api/auth/google` shares login's count) | IP address |
   | `DELETE /api/me` | 10 per 15 minutes | IP address |
-  | `/api/auth/refresh` | 60 per 15 minutes | IP address |
+  | `/api/auth/refresh` | 60 per 15 minutes, and 600 per 15 minutes per address as a ceiling (29 Nov 2026: per address alone, one person's tabs on a shared Wi-Fi used it up and saw the sample student) | the refresh token's hash; IP address for the ceiling |
   | `POST /api/helper/*/messages` | 30 per minute | user id |
   | everything else under `/api` | 300 per minute | user id, or IP when signed out |
 

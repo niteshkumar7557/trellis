@@ -216,7 +216,8 @@ The rules themselves (how a status is chosen, how suspects are ranked) are writt
   options)`. It holds the access token **in memory** (never `localStorage`), and on a 401
   refreshes once and retries. Parallel refreshes share one request.
 - **`lib/store.tsx`**: client state. On load it tries one refresh: success → **live** (load
-  `GET /api/state`), failure → **demo**. Screens call `act.*` actions and never ask which
+  `GET /api/state`), a 401 → **demo**; a 429, a 5xx or no answer keeps the skeleton, says
+  "busy" and asks again in 30 seconds (it never shows a signed-in student the sample). Screens call `act.*` actions and never ask which
   mode they're in; each action does the right thing for the mode.
 - **`components/map/`**: `layout.ts` (dagre layout: boxes, frames, lanes, arrowheads),
   `focus.ts` (what lights up on hover), `MapCanvas.tsx` (pan, zoom, drawing), `Rail.tsx`
@@ -345,7 +346,7 @@ content: §2 "Where content lives" (there is no graph database since 21 Nov 2026
 | The Android app | Sends `X-Trellis-Client: mobile`: the refresh token travels in the JSON body instead of a cookie (the app keeps it in secure storage); Google reuses the desktop hand-off | `isMobile` in `auth.controller.ts`; `docs/mobile.md` §4 |
 | Forgotten password | No email yet: the admin runs `npm run reset-link -- email` and replies with a one-hour, one-use link; using it sets the password and signs out every device | `db/reset-link.ts`, `usePasswordReset` |
 | Delete the account | `DELETE /api/me` asks for the password again (403, not 401, when wrong) | `controllers/me.controller.ts` |
-| Rate limits | 10 per 15 minutes per IP on login, register, reset and delete; 60 on refresh; `trust proxy` = 2 in production so the IP is the visitor's | `middlewares/rate-limit.middleware.ts` |
+| Rate limits | 10 per 15 minutes per IP on login, register, reset and delete; refresh 60 per 15 minutes per session (the token's hash) under a ceiling of 600 per IP; `trust proxy` = 2 in production so the IP is the visitor's | `middlewares/rate-limit.middleware.ts` |
 
 Every reason and alternative: `docs/backend-design.md` §4 "Auth" and §8 "Security".
 
